@@ -1,0 +1,123 @@
+"""User choices and local visual evidence for difficulty and route selection."""
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+from .image_io import read_image
+
+DEFAULT_PRIORITY = ('special', 'normal', 'event', 'exceed')
+DIFFICULTIES = ('normal', 'hard', 'eldritch', 'highest')
+
+
+class Strategy:
+    def __init__(self, root, difficulty='normal', priority=DEFAULT_PRIORITY, blessing='left', event_position='top'):
+        if difficulty not in DIFFICULTIES or sorted(priority) != sorted(DEFAULT_PRIORITY):
+            raise ValueError('invalid_strategy')
+        if blessing not in ('left', 'middle', 'right'):
+            raise ValueError('invalid_blessing_position')
+        if event_position not in ('top', 'bottom'):
+            raise ValueError('invalid_event_position')
+        self.difficulty = difficulty
+        self.priority = tuple(priority)
+        self.blessing = blessing
+        self.event_position = event_position
+        self.spec = json.loads((Path(root) / 'fixtures-private/strategy.json').read_text())
+        self.images = Path(root) / 'fixtures-private/image'
+        self.route_templates = {}
+        for kind, filenames in self.spec['route_icons'].items():
+            self.route_templates[kind] = []
+            for filename in filenames:
+                template = read_image(self.images/filename,cv2.IMREAD_GRAYSCALE)
+                if template is None:
+                    raise RuntimeError('missing_route_template:'+filename)
+                # Map perspective and rasterization shift icon size by a few pixels.
+                self.route_templates[kind].extend(cv2.resize(template,None,fx=s,fy=s)
+                                                  for s in (.98,1.0,1.02))
+
+    def starter_point(self, image):
+        template = read_image(self.images / 'starter-attack.png')
+        roi = image[400:490]
+        score, point = self._match(roi, template)
+        if score < .94:
+            raise RuntimeError('starter_attack_unrecognized')
+        return point[0] + template.shape[1]//2, 340
+
+    @staticmethod
+    def _match(image, template):
+        if template is None:
+            raise RuntimeError('missing_strategy_template')
+        result = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
+        _, score, _, point = cv2.minMaxLoc(result)
+        return score, point
+
+    def selected_theme_point(self, image):
+        points = []
+        for name in ('selected-left.png', 'selected-right.png'):
+            score, point = self._match(image[400:450], read_image(self.images/name))
+            if score < .88:
+                raise RuntimeError('selected_theme_not_visible')
+            points.append(point)
+        left, right = points
+        # Reviewed returned Zeus card has a 361px anchor-origin span.
+        # The clickable card is wider because the corner crops have padding.
+        if not 355 <= right[0]-left[0] <= 405 or abs(right[1]-left[1]) > 3:
+            raise RuntimeError('selected_theme_ambiguous')
+        return (left[0]+right[0])//2, 510
+
+    def difficulty_point(self, image):
+        names = ('eldritch', 'hard', 'normal') if self.difficulty == 'highest' else (self.difficulty,)
+        for name in names:
+            spec = self.spec['difficulty'][name]
+            x, y, w, h = spec['box']
+            template = read_image(self.images / spec['template'])
+            patch = image[y:y+h, x:x+w]
+            if template is not None and patch.shape == template.shape:
+                score = cv2.matchTemplate(patch, template, cv2.TM_CCOEFF_NORMED)[0, 0]
+                if score >= .94 and cv2.absdiff(patch, template).mean() <= 12:
+                    return tuple(spec['point'])
+        raise RuntimeError('difficulty_locked_or_unrecognized:' + self.difficulty)
+
+    def route_point(self, image, cells):
+        ranked = []
+        for x, y in cells:
+            crop = image[max(0,y-65):y+65, max(0,x-90):x+90]
+            gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+            hits = []
+            for kind, templates in self.route_templates.items():
+                for template in templates:
+                    score = cv2.minMaxLoc(cv2.matchTemplate(gray, template, cv2.TM_CCOEFF_NORMED))[1]
+                    if score >= .88:
+                        hits.append(kind)
+                        break
+            kinds = set(hits)
+            if len(kinds) != 1:
+                continue
+            kind = kinds.pop()
+            rank = self.priority.index(kind) if kind in self.priority else len(self.priority)
+            ranked.append((rank, y, x))
+        if not ranked:
+            raise RuntimeError('unrecognized_route_node')
+        _, y, x = min(ranked)
+        return x, y
+
+    def exceed_point(self, image):
+        """Only reviewed effects; prefer no damage-output penalty for Fast."""
+        choices = []
+        for x in (208, 508, 808):
+            crop = image[280:365, x:x+265]
+            hits = []
+            for name, spec in self.spec.get('exceed_effects', {}).items():
+                template = read_image(self.images / spec['template'])
+                score, (px, py) = self._match(crop, template)
+                patch = crop[py:py+template.shape[0], px:px+template.shape[1]]
+                if score >= .94 and cv2.absdiff(patch, template).mean() <= 12:
+                    hits.append((spec['rank'], name))
+            if len(hits) != 1:
+                continue
+            rank, name = hits[0]
+            choices.append((rank, x+132, name))
+        if not choices:
+            raise RuntimeError('unrecognized_exceed_effect')
+        _, x, _ = min(choices)
+        return x, 380

@@ -1,0 +1,3004 @@
+{
+  "reference_size": [
+    1281,
+    670
+  ],
+  "states": {
+    "ThemeSelect": {
+      "anchors": [
+        {
+          "template": "ThemeSelect-0.png",
+          "roi": [
+            832,
+            138,
+            182,
+            41
+          ],
+          "box": [
+            835,
+            141,
+            176,
+            35
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeSelect-1.png",
+          "roi": [
+            724,
+            140,
+            48,
+            39
+          ],
+          "box": [
+            727,
+            143,
+            42,
+            33
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "ThemeTop": {
+      "anchors": [
+        {
+          "template": "ThemeTop-0.png",
+          "roi": [
+            1077,
+            548,
+            122,
+            36
+          ],
+          "box": [
+            1080,
+            551,
+            116,
+            30
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeTop-1.png",
+          "roi": [
+            77,
+            11,
+            156,
+            31
+          ],
+          "box": [
+            80,
+            14,
+            150,
+            25
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeTop-2.png",
+          "roi": [
+            1176,
+            31,
+            34,
+            37
+          ],
+          "box": [
+            1179,
+            34,
+            28,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "InformationModal": {
+      "anchors": [
+        {
+          "template": "InformationModal-0.png",
+          "roi": [
+            231,
+            48,
+            91,
+            76
+          ],
+          "box": [
+            234,
+            51,
+            85,
+            70
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "InformationModal-1.png",
+          "roi": [
+            972,
+            528,
+            76,
+            86
+          ],
+          "box": [
+            975,
+            531,
+            70,
+            80
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": true,
+      "suppresses": [],
+      "colors": []
+    },
+    "DifficultySelect": {
+      "anchors": [
+        {
+          "template": "DifficultySelect-0.png",
+          "roi": [
+            223,
+            116,
+            100,
+            86
+          ],
+          "box": [
+            226,
+            119,
+            94,
+            80
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "DifficultySelect-1.png",
+          "roi": [
+            226,
+            383,
+            82,
+            76
+          ],
+          "box": [
+            229,
+            386,
+            76,
+            70
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "StarterRelicSelect": {
+      "anchors": [
+        {
+          "template": "StarterRelicSelect-0.png",
+          "roi": [
+            481,
+            142,
+            41,
+            45
+          ],
+          "box": [
+            484,
+            145,
+            35,
+            39
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "StarterRelicSelect-1.png",
+          "roi": [
+            763,
+            142,
+            42,
+            45
+          ],
+          "box": [
+            766,
+            145,
+            36,
+            39
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "StarterRelicSelect-2.png",
+          "roi": [
+            95,
+            265,
+            265,
+            140
+          ],
+          "box": [
+            116,
+            275,
+            115,
+            112
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0,
+          "search": true
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "PostBattleRelic"
+      ],
+      "colors": []
+    },
+    "ThemeTopResume": {
+      "anchors": [
+        {
+          "template": "ThemeResumeCommon-0.png",
+          "box": [
+            1080,
+            551,
+            116,
+            30
+          ],
+          "roi": [
+            1077,
+            548,
+            122,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeTop-1.png",
+          "roi": [
+            77,
+            11,
+            156,
+            31
+          ],
+          "box": [
+            80,
+            14,
+            150,
+            25
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeResumeCommon-1.png",
+          "box": [
+            1182,
+            36,
+            28,
+            30
+          ],
+          "roi": [
+            1179,
+            33,
+            34,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "DateChanged": {
+      "anchors": [
+        {
+          "template": "DateChanged-0.png",
+          "roi": [
+            542,
+            293,
+            204,
+            73
+          ],
+          "box": [
+            545,
+            296,
+            198,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "DateChanged-1.png",
+          "roi": [
+            552,
+            399,
+            177,
+            59
+          ],
+          "box": [
+            555,
+            402,
+            171,
+            53
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "LoginBonus200": {
+      "anchors": [
+        {
+          "template": "LoginBonus200-0.png",
+          "roi": [
+            1212,
+            23,
+            40,
+            53
+          ],
+          "box": [
+            1215,
+            26,
+            34,
+            47
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LoginBonus200-1.png",
+          "roi": [
+            711,
+            173,
+            422,
+            94
+          ],
+          "box": [
+            714,
+            176,
+            416,
+            88
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "LoginBonusEvent": {
+      "anchors": [
+        {
+          "template": "LoginBonusEvent-0.png",
+          "roi": [
+            1212,
+            23,
+            40,
+            53
+          ],
+          "box": [
+            1215,
+            26,
+            34,
+            47
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LoginBonusEvent-1.png",
+          "roi": [
+            774,
+            115,
+            265,
+            59
+          ],
+          "box": [
+            777,
+            118,
+            259,
+            53
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "LoginBonusDaily": {
+      "anchors": [
+        {
+          "template": "LoginBonusDaily-0.png",
+          "roi": [
+            1212,
+            23,
+            40,
+            53
+          ],
+          "box": [
+            1215,
+            26,
+            34,
+            47
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LoginBonusDaily-1.png",
+          "roi": [
+            686,
+            92,
+            452,
+            97
+          ],
+          "box": [
+            689,
+            95,
+            446,
+            91
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "Home": {
+      "anchors": [
+        {
+          "template": "Home-0.png",
+          "roi": [
+            1223,
+            12,
+            38,
+            39
+          ],
+          "box": [
+            1226,
+            15,
+            32,
+            33
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "Home-1.png",
+          "roi": [
+            254,
+            613,
+            42,
+            44
+          ],
+          "box": [
+            257,
+            616,
+            36,
+            38
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "Home-2.png",
+          "roi": [
+            1102,
+            620,
+            38,
+            40
+          ],
+          "box": [
+            1105,
+            623,
+            32,
+            34
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "Sortie": {
+      "anchors": [
+        {
+          "template": "Sortie-0.png",
+          "roi": [
+            1099,
+            72,
+            42,
+            55
+          ],
+          "box": [
+            1102,
+            75,
+            36,
+            49
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "Sortie-1.png",
+          "roi": [
+            1190,
+            65,
+            54,
+            63
+          ],
+          "box": [
+            1193,
+            68,
+            48,
+            57
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "Sortie-2.png",
+          "roi": [
+            208,
+            522,
+            38,
+            42
+          ],
+          "box": [
+            211,
+            525,
+            32,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "BomSelect": {
+      "anchors": [
+        {
+          "template": "BomSelect-0.png",
+          "roi": [
+            77,
+            9,
+            124,
+            41
+          ],
+          "box": [
+            80,
+            12,
+            118,
+            35
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BomSelect-1.png",
+          "roi": [
+            1065,
+            573,
+            173,
+            50
+          ],
+          "box": [
+            1068,
+            576,
+            167,
+            44
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BomSelect-2.png",
+          "roi": [
+            1007,
+            618,
+            226,
+            31
+          ],
+          "box": [
+            1010,
+            621,
+            220,
+            25
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "DeckSelect": {
+      "anchors": [
+        {
+          "template": "DeckSelect-0.png",
+          "roi": [
+            1082,
+            593,
+            176,
+            58
+          ],
+          "box": [
+            1085,
+            596,
+            170,
+            52
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "DeckSelect-1.png",
+          "roi": [
+            79,
+            11,
+            86,
+            36
+          ],
+          "box": [
+            82,
+            14,
+            80,
+            30
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "DeckSelect-2.png",
+          "roi": [
+            642,
+            14,
+            117,
+            35
+          ],
+          "box": [
+            645,
+            17,
+            111,
+            29
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "AutoFormation": {
+      "anchors": [
+        {
+          "template": "AutoFormation-0.png",
+          "roi": [
+            578,
+            99,
+            129,
+            40
+          ],
+          "box": [
+            581,
+            102,
+            123,
+            34
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "AutoFormation-1.png",
+          "roi": [
+            285,
+            303,
+            154,
+            48
+          ],
+          "box": [
+            288,
+            306,
+            148,
+            42
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "AutoFormation-2.png",
+          "roi": [
+            643,
+            516,
+            172,
+            56
+          ],
+          "box": [
+            646,
+            519,
+            166,
+            50
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "RouteMap": {
+      "anchors": [
+        {
+          "template": "RouteMap-0.png",
+          "roi": [
+            1202,
+            12,
+            42,
+            42
+          ],
+          "box": [
+            1205,
+            15,
+            36,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RouteMap-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RouteMap-2.png",
+          "roi": [
+            23,
+            624,
+            110,
+            35
+          ],
+          "box": [
+            26,
+            627,
+            104,
+            29
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "NormalBattleDetail": {
+      "anchors": [
+        {
+          "template": "NormalBattleDetail-0.png",
+          "roi": [
+            935,
+            100,
+            64,
+            46
+          ],
+          "box": [
+            938,
+            103,
+            58,
+            40
+          ],
+          "threshold": 0.9,
+          "max_mae": 12.0
+        },
+        {
+          "template": "NormalBattleDetail-1.png",
+          "roi": [
+            1106,
+            531,
+            135,
+            38
+          ],
+          "box": [
+            1109,
+            534,
+            129,
+            32
+          ],
+          "threshold": 0.9,
+          "max_mae": 12.0
+        },
+        {
+          "template": "NormalBattleDetail-2.png",
+          "roi": [
+            1112,
+            565,
+            38,
+            30
+          ],
+          "box": [
+            1115,
+            568,
+            32,
+            24
+          ],
+          "threshold": 0.9,
+          "max_mae": 12.0
+        },
+        {
+          "template": "NormalBattleDetail-3.png",
+          "roi": [
+            933,
+            532,
+            148,
+            70
+          ],
+          "box": [
+            936,
+            535,
+            142,
+            64
+          ],
+          "threshold": 0.9,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "RelicReward": {
+      "anchors": [
+        {
+          "template": "RelicReward-0.png",
+          "roi": [
+            481,
+            142,
+            41,
+            45
+          ],
+          "box": [
+            484,
+            145,
+            35,
+            39
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RelicReward-1.png",
+          "roi": [
+            529,
+            143,
+            226,
+            43
+          ],
+          "box": [
+            532,
+            146,
+            220,
+            37
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RelicReward-2.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "EventDetail": {
+      "anchors": [
+        {
+          "template": "EventDetail-0.png",
+          "roi": [
+            934,
+            106,
+            54,
+            58
+          ],
+          "box": [
+            937,
+            109,
+            48,
+            52
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "EventDetail-1.png",
+          "roi": [
+            1099,
+            513,
+            155,
+            78
+          ],
+          "box": [
+            1102,
+            516,
+            149,
+            72
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "EventDetail-2.png",
+          "roi": [
+            1007,
+            117,
+            129,
+            30
+          ],
+          "box": [
+            1010,
+            120,
+            123,
+            24
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "EventNext": {
+      "anchors": [
+        {
+          "template": "EventNext-0.png",
+          "roi": [
+            1101,
+            536,
+            104,
+            34
+          ],
+          "box": [
+            1104,
+            539,
+            98,
+            28
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "EventNext-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "RelicAcquired": {
+      "anchors": [
+        {
+          "template": "RelicAcquired-0.png",
+          "roi": [
+            532,
+            145,
+            218,
+            37
+          ],
+          "box": [
+            535,
+            148,
+            212,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RelicAcquired-1.png",
+          "roi": [
+            1108,
+            537,
+            94,
+            32
+          ],
+          "box": [
+            1111,
+            540,
+            88,
+            26
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "EventNext"
+      ],
+      "colors": []
+    },
+    "ShopDetail": {
+      "anchors": [
+        {
+          "template": "ShopDetail-0.png",
+          "roi": [
+            936,
+            106,
+            52,
+            59
+          ],
+          "box": [
+            939,
+            109,
+            46,
+            53
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ShopDetail-1.png",
+          "roi": [
+            1099,
+            513,
+            155,
+            78
+          ],
+          "box": [
+            1102,
+            516,
+            149,
+            72
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ShopDetail-2.png",
+          "roi": [
+            1007,
+            117,
+            95,
+            30
+          ],
+          "box": [
+            1010,
+            120,
+            89,
+            24
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "RogueShop": {
+      "anchors": [
+        {
+          "template": "RogueShop-0.png",
+          "roi": [
+            1065,
+            558,
+            175,
+            58
+          ],
+          "box": [
+            1068,
+            561,
+            169,
+            52
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RogueShop-1.png",
+          "roi": [
+            237,
+            363,
+            49,
+            48
+          ],
+          "box": [
+            240,
+            366,
+            43,
+            42
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RogueShop-2.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "RestDetail": {
+      "anchors": [
+        {
+          "template": "RestDetail-0.png",
+          "roi": [
+            941,
+            111,
+            42,
+            53
+          ],
+          "box": [
+            944,
+            114,
+            36,
+            47
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestDetail-1.png",
+          "roi": [
+            1099,
+            513,
+            155,
+            78
+          ],
+          "box": [
+            1102,
+            516,
+            149,
+            72
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestDetail-2.png",
+          "roi": [
+            1007,
+            117,
+            110,
+            30
+          ],
+          "box": [
+            1010,
+            120,
+            104,
+            24
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "RestChoices": {
+      "anchors": [
+        {
+          "template": "RestChoices-0.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestChoices-1.png",
+          "roi": [
+            334,
+            512,
+            284,
+            38
+          ],
+          "box": [
+            337,
+            515,
+            278,
+            32
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestChoices-2.png",
+          "roi": [
+            635,
+            512,
+            83,
+            38
+          ],
+          "box": [
+            638,
+            515,
+            77,
+            32
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestChoices-3.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "EventNext"
+      ],
+      "colors": []
+    },
+    "RestElderSelected": {
+      "anchors": [
+        {
+          "template": "RestElderSelected-0.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestElderSelected-1.png",
+          "roi": [
+            334,
+            512,
+            284,
+            38
+          ],
+          "box": [
+            337,
+            515,
+            278,
+            32
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestElderSelected-2.png",
+          "roi": [
+            635,
+            512,
+            83,
+            38
+          ],
+          "box": [
+            638,
+            515,
+            77,
+            32
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RestChoices",
+        "EventNext"
+      ],
+      "colors": [
+        {
+          "box": [
+            277,
+            476,
+            36,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        },
+        {
+          "box": [
+            969,
+            476,
+            36,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        }
+      ]
+    },
+    "LootReward": {
+      "anchors": [
+        {
+          "template": "LootReward-0.png",
+          "roi": [
+            517,
+            156,
+            49,
+            49
+          ],
+          "box": [
+            520,
+            159,
+            43,
+            43
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LootReward-1.png",
+          "roi": [
+            572,
+            163,
+            136,
+            40
+          ],
+          "box": [
+            575,
+            166,
+            130,
+            34
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LootReward-2.png",
+          "roi": [
+            716,
+            156,
+            49,
+            49
+          ],
+          "box": [
+            719,
+            159,
+            43,
+            43
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "LegionDetail": {
+      "anchors": [
+        {
+          "template": "LegionDetail-0.png",
+          "roi": [
+            931,
+            80,
+            71,
+            72
+          ],
+          "box": [
+            934,
+            83,
+            65,
+            66
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LegionDetail-1.png",
+          "roi": [
+            931,
+            531,
+            150,
+            71
+          ],
+          "box": [
+            934,
+            534,
+            144,
+            65
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "LegionDetail-2.png",
+          "roi": [
+            1101,
+            530,
+            154,
+            73
+          ],
+          "box": [
+            1104,
+            533,
+            148,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "BattleAuto": {
+      "anchors": [
+        {
+          "template": "BattleAuto-0.png",
+          "roi": [
+            982,
+            12,
+            40,
+            40
+          ],
+          "box": [
+            985,
+            15,
+            34,
+            34
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleAuto-1.png",
+          "roi": [
+            1208,
+            13,
+            37,
+            37
+          ],
+          "box": [
+            1211,
+            16,
+            31,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleAuto-2.png",
+          "roi": [
+            1134,
+            16,
+            35,
+            32
+          ],
+          "box": [
+            1137,
+            19,
+            29,
+            26
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "BattleVictory": {
+      "anchors": [
+        {
+          "template": "BattleVictory-0.png",
+          "roi": [
+            947,
+            563,
+            180,
+            56
+          ],
+          "box": [
+            950,
+            566,
+            174,
+            50
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleVictory-1.png",
+          "roi": [
+            877,
+            569,
+            39,
+            42
+          ],
+          "box": [
+            880,
+            572,
+            33,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleVictory-2.png",
+          "roi": [
+            841,
+            67,
+            307,
+            73
+          ],
+          "box": [
+            844,
+            70,
+            301,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "PostBattleRelic": {
+      "anchors": [
+        {
+          "template": "PostBattleRelic-0.png",
+          "roi": [
+            481,
+            142,
+            41,
+            45
+          ],
+          "box": [
+            484,
+            145,
+            35,
+            39
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "PostBattleRelic-1.png",
+          "roi": [
+            529,
+            143,
+            226,
+            43
+          ],
+          "box": [
+            532,
+            146,
+            220,
+            37
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "PostBattleRelic-2.png",
+          "roi": [
+            15,
+            6,
+            47,
+            40
+          ],
+          "box": [
+            18,
+            9,
+            41,
+            34
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "BossDetail": {
+      "anchors": [
+        {
+          "template": "BossDetail-0.png",
+          "roi": [
+            941,
+            83,
+            53,
+            58
+          ],
+          "box": [
+            944,
+            86,
+            47,
+            52
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BossDetail-1.png",
+          "roi": [
+            931,
+            531,
+            150,
+            71
+          ],
+          "box": [
+            934,
+            534,
+            144,
+            65
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BossDetail-2.png",
+          "roi": [
+            1101,
+            530,
+            154,
+            73
+          ],
+          "box": [
+            1104,
+            533,
+            148,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "FinalBossDetail": {
+      "anchors": [
+        {
+          "template": "FinalBossDetail-0.png",
+          "roi": [
+            932,
+            85,
+            71,
+            68
+          ],
+          "box": [
+            935,
+            88,
+            65,
+            62
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "FinalBossDetail-1.png",
+          "roi": [
+            931,
+            531,
+            150,
+            71
+          ],
+          "box": [
+            934,
+            534,
+            144,
+            65
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "FinalBossDetail-2.png",
+          "roi": [
+            1101,
+            530,
+            154,
+            73
+          ],
+          "box": [
+            1104,
+            533,
+            148,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": [],
+      "canonical": "BossDetail"
+    },
+    "RunResult": {
+      "anchors": [
+        {
+          "template": "RunResult-0.png",
+          "roi": [
+            911,
+            563,
+            177,
+            57
+          ],
+          "box": [
+            914,
+            566,
+            171,
+            51
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RunResult-1.png",
+          "roi": [
+            1041,
+            252,
+            150,
+            35
+          ],
+          "box": [
+            1044,
+            255,
+            144,
+            29
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RunResult-2.png",
+          "roi": [
+            942,
+            215,
+            120,
+            35
+          ],
+          "box": [
+            945,
+            218,
+            114,
+            29
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "ChallengeLevelUp": {
+      "anchors": [
+        {
+          "template": "ChallengeLevelUp-0.png",
+          "roi": [
+            507,
+            163,
+            273,
+            41
+          ],
+          "box": [
+            510,
+            166,
+            267,
+            35
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ChallengeLevelUp-1.png",
+          "roi": [
+            606,
+            281,
+            73,
+            49
+          ],
+          "box": [
+            609,
+            284,
+            67,
+            43
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ChallengeLevelUp-2.png",
+          "roi": [
+            415,
+            396,
+            455,
+            34
+          ],
+          "box": [
+            418,
+            399,
+            449,
+            28
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "MaintenanceDialog": {
+      "anchors": [
+        {
+          "template": "MaintenanceDialog-0.png",
+          "roi": [
+            600,
+            157,
+            79,
+            40
+          ],
+          "box": [
+            603,
+            160,
+            73,
+            34
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "MaintenanceDialog-1.png",
+          "roi": [
+            425,
+            284,
+            434,
+            67
+          ],
+          "box": [
+            428,
+            287,
+            428,
+            61
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "MaintenanceDialog-2.png",
+          "roi": [
+            642,
+            448,
+            171,
+            59
+          ],
+          "box": [
+            645,
+            451,
+            165,
+            53
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": true,
+      "suppresses": [],
+      "colors": []
+    },
+    "BlessingUpgradeResult": {
+      "anchors": [
+        {
+          "template": "BlessingUpgradeResult-0.png",
+          "roi": [
+            478,
+            142,
+            323,
+            49
+          ],
+          "box": [
+            481,
+            145,
+            317,
+            43
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BlessingUpgradeResult-1.png",
+          "roi": [
+            1074,
+            530,
+            136,
+            45
+          ],
+          "box": [
+            1077,
+            533,
+            130,
+            39
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BlessingUpgradeResult-2.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "EventNext"
+      ],
+      "colors": []
+    },
+    "RestFormationSelected": {
+      "anchors": [
+        {
+          "template": "RestFormationSelected-0.png",
+          "roi": [
+            335,
+            340,
+            341,
+            36
+          ],
+          "box": [
+            338,
+            343,
+            335,
+            30
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestFormationSelected-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RestChoices",
+        "EventNext"
+      ],
+      "colors": [
+        {
+          "box": [
+            277,
+            303,
+            36,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        },
+        {
+          "box": [
+            969,
+            303,
+            36,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        }
+      ]
+    },
+    "RestCoins": {
+      "anchors": [
+        {
+          "template": "RestCoins-0.png",
+          "roi": [
+            335,
+            528,
+            292,
+            38
+          ],
+          "box": [
+            338,
+            531,
+            286,
+            32
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestCoins-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "EventNext"
+      ],
+      "colors": []
+    },
+    "RestCoinsSelected": {
+      "anchors": [
+        {
+          "template": "RestCoinsSelected-0.png",
+          "roi": [
+            335,
+            528,
+            292,
+            38
+          ],
+          "box": [
+            338,
+            531,
+            286,
+            32
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestCoinsSelected-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RestCoins",
+        "EventNext"
+      ],
+      "colors": [
+        {
+          "box": [
+            287,
+            490,
+            30,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        },
+        {
+          "box": [
+            970,
+            490,
+            30,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        }
+      ]
+    },
+    "SpecialBattleDetail": {
+      "anchors": [
+        {
+          "template": "SpecialBattleDetail-0.png",
+          "roi": [
+            1009,
+            101,
+            110,
+            36
+          ],
+          "box": [
+            1012,
+            104,
+            104,
+            30
+          ],
+          "threshold": 0.94,
+          "max_mae": 18.0
+        },
+        {
+          "template": "SpecialBattleDetail-1.png",
+          "roi": [
+            930,
+            530,
+            146,
+            71
+          ],
+          "box": [
+            933,
+            533,
+            140,
+            65
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "RestCoinsBottom": {
+      "anchors": [
+        {
+          "template": "RestCoinsBottom-0.png",
+          "roi": [
+            335,
+            502,
+            292,
+            37
+          ],
+          "box": [
+            338,
+            505,
+            286,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestCoinsBottom-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "EventNext"
+      ],
+      "colors": [],
+      "canonical": "RestCoins"
+    },
+    "RestCoinsBottomSelected": {
+      "anchors": [
+        {
+          "template": "RestCoinsBottomSelected-0.png",
+          "roi": [
+            335,
+            502,
+            292,
+            37
+          ],
+          "box": [
+            338,
+            505,
+            286,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "RestCoinsBottomSelected-1.png",
+          "roi": [
+            1122,
+            620,
+            35,
+            37
+          ],
+          "box": [
+            1125,
+            623,
+            29,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RestCoinsBottom",
+        "EventNext"
+      ],
+      "colors": [
+        {
+          "box": [
+            287,
+            465,
+            30,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        },
+        {
+          "box": [
+            970,
+            465,
+            30,
+            30
+          ],
+          "low": [
+            18,
+            50,
+            180
+          ],
+          "high": [
+            40,
+            200,
+            255
+          ],
+          "min_pixels": 10
+        }
+      ],
+      "canonical": "RestCoinsSelected"
+    },
+    "BattleVictoryHover": {
+      "anchors": [
+        {
+          "template": "BattleVictoryHover-0.png",
+          "roi": [
+            947,
+            563,
+            180,
+            56
+          ],
+          "box": [
+            950,
+            566,
+            174,
+            50
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleVictoryHover-1.png",
+          "roi": [
+            877,
+            569,
+            39,
+            42
+          ],
+          "box": [
+            880,
+            572,
+            33,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleVictoryHover-2.png",
+          "roi": [
+            841,
+            67,
+            307,
+            73
+          ],
+          "box": [
+            844,
+            70,
+            301,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": [],
+      "canonical": "BattleVictory"
+    },
+    "BossBattleCommon": {
+      "anchors": [
+        {
+          "template": "BossBattleCommon-0.png",
+          "roi": [
+            1008,
+            104,
+            90,
+            31
+          ],
+          "box": [
+            1011,
+            107,
+            84,
+            25
+          ],
+          "threshold": 0.94,
+          "max_mae": 18
+        },
+        {
+          "template": "BossBattleCommon-1.png",
+          "roi": [
+            931,
+            531,
+            150,
+            71
+          ],
+          "box": [
+            934,
+            534,
+            144,
+            65
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BossBattleCommon-2.png",
+          "roi": [
+            1101,
+            530,
+            154,
+            73
+          ],
+          "box": [
+            1104,
+            533,
+            148,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": [],
+      "canonical": "BossDetail"
+    },
+    "StageIntro": {
+      "anchors": [
+        {
+          "template": "StageIntro-0.png",
+          "roi": [
+            600,
+            97,
+            80,
+            86
+          ],
+          "box": [
+            603,
+            100,
+            74,
+            80
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "StageIntro-1.png",
+          "roi": [
+            580,
+            398,
+            98,
+            35
+          ],
+          "box": [
+            583,
+            401,
+            92,
+            29
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "ExceedDetail": {
+      "anchors": [
+        {
+          "template": "ExceedDetail-0.png",
+          "roi": [
+            1008,
+            104,
+            110,
+            31
+          ],
+          "box": [
+            1011,
+            107,
+            104,
+            25
+          ],
+          "threshold": 0.94,
+          "max_mae": 18
+        },
+        {
+          "template": "ExceedDetail-1.png",
+          "roi": [
+            931,
+            531,
+            150,
+            71
+          ],
+          "box": [
+            934,
+            534,
+            144,
+            65
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ExceedDetail-2.png",
+          "roi": [
+            1101,
+            530,
+            154,
+            73
+          ],
+          "box": [
+            1104,
+            533,
+            148,
+            67
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [
+        "RouteMap"
+      ],
+      "colors": []
+    },
+    "ExceedRewardNotice": {
+      "anchors": [
+        {
+          "template": "ExceedRewardNotice-0.png",
+          "roi": [
+            498,
+            228,
+            286,
+            35
+          ],
+          "box": [
+            501,
+            231,
+            280,
+            29
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ExceedRewardNotice-1.png",
+          "roi": [
+            1108,
+            537,
+            94,
+            32
+          ],
+          "box": [
+            1111,
+            540,
+            88,
+            26
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "ExceedEnhancement": {
+      "anchors": [
+        {
+          "template": "ExceedEnhancement-0.png",
+          "roi": [
+            535,
+            169,
+            216,
+            24
+          ],
+          "box": [
+            538,
+            172,
+            210,
+            18
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ExceedEnhancement-1.png",
+          "roi": [
+            539,
+            192,
+            202,
+            24
+          ],
+          "box": [
+            542,
+            195,
+            196,
+            18
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "BattleVictoryKo": {
+      "anchors": [
+        {
+          "template": "BattleVictory-0.png",
+          "roi": [
+            947,
+            563,
+            180,
+            56
+          ],
+          "box": [
+            950,
+            566,
+            174,
+            50
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleVictory-1.png",
+          "roi": [
+            877,
+            569,
+            39,
+            42
+          ],
+          "box": [
+            880,
+            572,
+            33,
+            36
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "BattleVictoryKo-header.png",
+          "box": [
+            844,
+            70,
+            301,
+            67
+          ],
+          "roi": [
+            844,
+            70,
+            301,
+            67
+          ],
+          "threshold": 0.85,
+          "grayscale": true
+        }
+      ],
+      "canonical": "BattleVictory",
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "BattleDefeatKo": {
+      "anchors": [
+        {
+          "template": "BattleDefeatKo-header.png",
+          "box": [
+            844,
+            70,
+            301,
+            67
+          ],
+          "roi": [
+            844,
+            70,
+            301,
+            67
+          ],
+          "threshold": 0.85,
+          "grayscale": true
+        }
+      ],
+      "canonical": "BattleDefeat",
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "ThemeTopHover": {
+      "anchors": [
+        {
+          "template": "ThemeTopHover-0.png",
+          "roi": [
+            1072,
+            544,
+            132,
+            44
+          ],
+          "box": [
+            1075,
+            547,
+            126,
+            38
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeTop-1.png",
+          "roi": [
+            77,
+            11,
+            156,
+            31
+          ],
+          "box": [
+            80,
+            14,
+            150,
+            25
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        },
+        {
+          "template": "ThemeTop-2.png",
+          "roi": [
+            1176,
+            31,
+            34,
+            37
+          ],
+          "box": [
+            1179,
+            34,
+            28,
+            31
+          ],
+          "threshold": 0.94,
+          "max_mae": 12.0
+        }
+      ],
+      "blocked": false,
+      "suppresses": [],
+      "colors": [],
+      "canonical": "ThemeTop"
+    }
+  },
+  "transitions": {
+    "back_to_themes": {
+      "from": "ThemeTop",
+      "to": "ThemeSelect",
+      "point": [
+        34,
+        25
+      ],
+      "kind": "navigation",
+      "max_clicks": 1,
+      "timeout_seconds": 8
+    },
+    "open_theme": {
+      "from": "ThemeSelect",
+      "to": "ThemeTop",
+      "point": [
+        213,
+        510
+      ],
+      "kind": "navigation",
+      "max_clicks": 1,
+      "timeout_seconds": 8
+    },
+    "back_from_resume": {
+      "max_clicks": 1,
+      "kind": "navigation",
+      "from": "ThemeTopResume",
+      "to": "ThemeSelect",
+      "point": [
+        34,
+        25
+      ],
+      "timeout_seconds": 8
+    },
+    "open_resume_theme": {
+      "max_clicks": 1,
+      "kind": "navigation",
+      "from": "ThemeSelect",
+      "to": "ThemeTopResume",
+      "point": [
+        213,
+        510
+      ],
+      "timeout_seconds": 8
+    }
+  },
+  "event_layout": {
+    "anchors": [
+      {
+        "box": [
+          446,
+          615,
+          75,
+          22
+        ],
+        "template": "event-context-0.png"
+      },
+      {
+        "box": [
+          830,
+          626,
+          66,
+          26
+        ],
+        "template": "event-context-1.png"
+      },
+      {
+        "box": [
+          1125,
+          623,
+          29,
+          31
+        ],
+        "template": "event-context-2.png"
+      }
+    ]
+  }
+}

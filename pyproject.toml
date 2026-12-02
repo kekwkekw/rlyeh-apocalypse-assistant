@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rlyeh-apocalypse-assistant"
+version = "0.1.0"
+description = "Unofficial Apocalypse mode automation for Rlyeh Shoujotai X (Windows)"
+authors = [{name = "kekwkekw"}]
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = ["maafw==5.16.0", "opencv-python==5.0.0.93", "numpy==2.5.4"]
+
+[project.scripts]
+rlyeh-assistant = "rlyeh_assistant.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

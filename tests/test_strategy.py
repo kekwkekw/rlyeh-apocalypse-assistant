@@ -1,0 +1,80 @@
+"""Decisions must follow the requested order and stop on unknown visual evidence."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from rlyeh_assistant.strategy import Strategy
+from rlyeh_assistant.policy import FastPolicy
+
+
+class StrategyTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        images = self.root / 'fixtures-private/image'
+        images.mkdir(parents=True)
+        rng = np.random.default_rng(91)
+        self.patterns = {name: rng.integers(0,256,(24,24,3),dtype=np.uint8)
+                         for name in ('normal','special','hard','eldritch')}
+        for name, image in self.patterns.items():
+            cv2.imwrite(str(images / (name+'.png')), image)
+        spec = {'route_icons':{name:[name+'.png'] for name in ('normal','special')},
+                'difficulty':{name:{'box':[20,y,24,24], 'point':[100,y], 'template':name+'.png'}
+                              for name,y in [('normal',100),('hard',200),('eldritch',300)]}}
+        (self.root/'fixtures-private/strategy.json').write_text(json.dumps(spec))
+        self.image = np.zeros((670,1281,3),np.uint8)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_priority_changes_the_selected_node(self):
+        self.image[188:212,288:312] = self.patterns['normal']
+        self.image[188:212,588:612] = self.patterns['special']
+        cells = [(300,200),(600,200)]
+        self.assertEqual(Strategy(self.root).route_point(self.image,cells),(600,200))
+        alternate = Strategy(self.root,priority=('normal','event','special','exceed'))
+        self.assertEqual(alternate.route_point(self.image,cells),(300,200))
+        self.assertEqual(alternate.route_point(self.image,cells+[(900,200)]),(300,200))
+
+    def test_highest_skips_unrecognized_locked_rows(self):
+        self.image[100:124,20:44] = self.patterns['normal']
+        self.image[200:224,20:44] = self.patterns['hard']
+        self.assertEqual(Strategy(self.root,difficulty='highest').difficulty_point(self.image),(100,200))
+        with self.assertRaisesRegex(RuntimeError,'difficulty_locked'):
+            Strategy(self.root,difficulty='eldritch').difficulty_point(self.image)
+
+    def test_rest_uses_formation_only_with_empty_slot_signal(self):
+        policy = FastPolicy(strategy=Strategy(self.root))
+        self.assertEqual(policy.choose('RestChoices',self.image).drag_to,(800,340))
+        self.image[345:360,430:450] = (0,255,0)
+        action = policy.choose('RestChoices',self.image)
+        self.assertEqual(action.targets,('RestFormationSelected',))
+        self.assertIsNone(action.drag_to)
+
+    def test_invalid_or_duplicate_preferences_rejected(self):
+        for opts in ({'difficulty':'impossible'}, {'priority':('normal',)*4}, {'blessing':'random'}):
+            with self.assertRaises(ValueError):
+                Strategy(self.root,**opts)
+
+    def test_exceed_uses_known_effect_despite_unknown_alternative(self):
+        spec_path = self.root/'fixtures-private/strategy.json'
+        spec = json.loads(spec_path.read_text())
+        spec['exceed_effects'] = {name: {'template':name+'.png','rank':rank}
+                                  for rank,name in enumerate(('hard','normal','special'))}
+        spec_path.write_text(json.dumps(spec))
+        for x,name in ((208,'normal'),(508,'hard'),(808,'special')):
+            self.image[290:314,x+20:x+44] = self.patterns[name]
+        strategy = Strategy(self.root)
+        self.assertEqual(strategy.exceed_point(self.image),(640,380))
+        self.image[290:314,828:852] = 0
+        self.assertEqual(strategy.exceed_point(self.image),(640,380))
+
+
+if __name__ == '__main__':
+    unittest.main()

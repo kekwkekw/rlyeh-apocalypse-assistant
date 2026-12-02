@@ -1,0 +1,78 @@
+{
+  "difficulty": {
+    "eldritch": {
+      "box": [
+        357,
+        143,
+        90,
+        25
+      ],
+      "template": "difficulty-eldritch.png",
+      "point": [
+        640,
+        155
+      ]
+    },
+    "hard": {
+      "box": [
+        357,
+        277,
+        90,
+        25
+      ],
+      "template": "difficulty-hard.png",
+      "point": [
+        640,
+        289
+      ]
+    },
+    "normal": {
+      "box": [
+        357,
+        411,
+        90,
+        25
+      ],
+      "template": "difficulty-normal.png",
+      "point": [
+        640,
+        423
+      ]
+    }
+  },
+  "route_icons": {
+    "normal": [
+      "route-normal.png",
+      "route-normal-0.png",
+      "route-normal-1.png"
+    ],
+    "event": [
+      "route-event.png"
+    ],
+    "shop": [
+      "route-shop.png"
+    ],
+    "special": [
+      "route-special.png"
+    ],
+    "exceed": [
+      "route-exceed.png",
+      "route-exceed-large.png",
+      "route-exceed-bottom.png"
+    ]
+  },
+  "exceed_effects": {
+    "attack25": {
+      "template": "exceed-attack25.png",
+      "rank": 0
+    },
+    "penetration25": {
+      "template": "exceed-penetration25.png",
+      "rank": 1
+    },
+    "damage10": {
+      "template": "exceed-damage10.png",
+      "rank": 2
+    }
+  }
+}

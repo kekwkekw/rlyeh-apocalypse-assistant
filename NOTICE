@@ -1,0 +1,7 @@
+Rlyeh Apocalypse Assistant
+Copyright (c) 2026 kekwkekw.
+
+Original application code, tools and documentation: AGPL-3.0-only.
+MaaFramework and the modified MaaWin32ControlUnit: their upstream LGPL license.
+Other bundled dependencies retain their own licenses; see THIRD_PARTY.md.
+Game UI recognition images are excluded from the AGPL grant; see ASSET_NOTICE.md.

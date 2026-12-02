@@ -1,0 +1,17 @@
+--- a/source/MaaWin32ControlUnit/Input/AnchoredTouchInput.cpp
++++ b/source/MaaWin32ControlUnit/Input/AnchoredTouchInput.cpp
+@@ -1048,7 +1048,13 @@
+         return false;
+     }
+ 
+-    if (!is_occluded(screen)) {
++    // RAA compatibility experiment. Keep default upstream behavior unless
++    // this process explicitly requests the already proven borrow path.
++    wchar_t prepare_mode[2] = { };
++    const bool force_prepare = GetEnvironmentVariableW(L"RAA_TOUCH_FORCE_PREPARE", prepare_mode, 2) == 1
++        && prepare_mode[0] == L'1';
++    const bool occluded = is_occluded(screen);
++    if (!occluded && (!force_prepare || raised_)) {
+         return true;
+     }
+ 

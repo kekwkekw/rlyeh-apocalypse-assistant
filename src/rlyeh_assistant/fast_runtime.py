@@ -1,0 +1,360 @@
+"""Bounded Fast execution. Unknown conditions stop the entire batch."""
+import json
+import time
+import itertools
+import cv2
+from .controller import save_image, TouchRequiresBackground
+from .policy import FastPolicy, available_cells, Action
+from .recognizer import point_to_client
+from .session_control import validate_resume, user_at_game, cursor_in_game
+from .window import check_identity, info, fit_game_client
+from .app_data import diagnostic_home
+from .preflight import runtime_profile
+from .strategy import Strategy
+
+
+class RetryNavigation(RuntimeError):
+    pass
+
+
+class Reobserve(RuntimeError):
+    pass
+
+
+class FastRunner:
+    def __init__(self, root, controller, recognizer, guard, profile, log,
+                 *, execute=False, debug=False, allow_start=False, screen_checks=None, strategy=None,
+                 use_skip_tickets=True, control=None, shop_wait=0):
+        self.root, self.ctrl, self.recog = root, controller, recognizer
+        self.guard, self.profile, self.log = guard, profile, log
+        self.execute, self.debug = execute, debug
+        self.policy = FastPolicy(allow_start=allow_start, strategy=strategy, use_skip_tickets=use_skip_tickets)
+        self.policy.event_layout = recognizer.events
+        self.pending = root / 'local/fast-pending.json'
+        self.screen_checks = screen_checks
+        self.control, self.shop_wait = control, shop_wait
+        self.controls_enabled = False
+        self.shop_waited = False
+        self.battle_adjustments={}
+        self.battle_settings_ready=False
+        self.retry_navigation=False
+
+    def clear_pending(self):
+        try:
+            self.pending.unlink(missing_ok=True)
+        except OSError:
+            pass  # Diagnostic state never owns permission to start.
+
+    def recover(self, reason, state):
+        if not self.execute or not self.control or self.control.path is None:
+            raise RuntimeError(reason)
+        self.ctrl.inactive()
+        self.control.pause(reason)
+        return self.manual_pause(state)
+
+    def touch_foreground(self):
+        if self.ctrl.input_method != 'AnchoredTouch':
+            return False
+        try:
+            return check_identity(self.ctrl.window)['foreground']==self.ctrl.window['hwnd']
+        except RuntimeError as exc:
+            if str(exc).startswith(('window_changed:client','window_minimized')):
+                return False
+            raise
+
+    def pause_for_game_foreground(self):
+        if not self.touch_foreground():
+            return
+        if self.control is None or self.control.path is None:
+            raise RuntimeError('touch_requires_background')
+        self.control.pause('game_foreground')
+
+    def apply_options(self):
+        options=self.control.take_options()
+        if not options:return
+        strategy=Strategy(self.root,options['difficulty'],options['priority'],options['blessing'],options['event_position'])
+        skip=bool(options['use_skip_tickets']);wait=int(options['shop_wait'])
+        if wait not in (0,10,20,30,40,50,60):raise RuntimeError('invalid_strategy')
+        self.policy.strategy=strategy;self.policy.use_skip_tickets=skip
+        self.shop_wait=wait
+        if self.screen_checks:self.screen_checks.use_skip_tickets=skip
+        self.log('OPTIONS_APPLIED',**options)
+
+    def manual_pause(self, previous):
+        self.ctrl.inactive()
+        while True:
+            self.log('PAUSED',reason=self.control.reason,state=previous)
+            with self.guard.suspend_deadline():
+                while self.control.poll():
+                    self.guard.check();time.sleep(.1)
+            self.log('RESUMING',previous=previous)
+            try:
+                self.apply_options()
+                if 'hwnd' in self.ctrl.window:
+                    before=list(self.ctrl.window['client'])
+                    current,changed=fit_game_client(self.ctrl.window,check=self.guard.check)
+                    self.ctrl.window.update(current)
+                    if changed:self.log('WINDOW_RESIZED',before=before,after=current['client'])
+                if self.touch_foreground():raise RuntimeError('game_foreground')
+                if self.ctrl.input_method=='SendMessageCursorLease' and cursor_in_game(self.ctrl.window):
+                    raise RuntimeError('cursor_inside_game')
+                state,image=self.stable(time.monotonic()+15,recoverable=False)
+                validate_resume(previous,state)
+            except (RuntimeError,ValueError,KeyError) as exc:
+                self.control.pause(str(exc));continue
+            self.battle_adjustments={}
+            self.battle_settings_ready=False
+            self.log('RESUMED',state=state)
+            return state,image
+
+    def wait_at_shop(self, image):
+        self.shop_waited = True
+        self.ctrl.inactive()
+        self.log('SHOP_ARRIVED', seconds=self.shop_wait)
+        started = time.monotonic()
+        last_remaining = None
+        mismatch_since = None
+        with self.guard.suspend_deadline():
+            while True:
+                self.guard.check()
+                if self.control.poll():
+                    break
+                current = self.ctrl.screenshot()
+                state = self.recog.recognize(current, self.ctrl.window['client']).state
+                mismatch_since = (mismatch_since or time.monotonic()) if state != 'RogueShop' else None
+                if user_at_game(self.ctrl.window, allow_covered_cursor=self.ctrl.input_method=='AnchoredTouch') or (mismatch_since is not None and time.monotonic()-mismatch_since > 2):
+                    self.control.pause('shop_interaction')
+                    break
+                remaining = max(0, int(self.shop_wait - (time.monotonic()-started) + .999))
+                if remaining != last_remaining:
+                    self.log('SHOP_WAIT', remaining=remaining)
+                    last_remaining = remaining
+                if remaining == 0:
+                    break
+                time.sleep(.2)
+        if self.control.paused:
+            return self.manual_pause('RogueShop')
+        self.log('SHOP_WAIT_COMPLETE')
+        return self.stable(time.monotonic()+15)
+
+    def stable(self, deadline, targets=None, source=None, source_image=None, allow_same=False, recoverable=True):
+        previous, repeats = None, 0
+        previous_cells = None
+        cells_since = None
+        started = time.monotonic()
+        trace = 0
+        while time.monotonic() < deadline:
+            if self.controls_enabled and recoverable:
+                self.pause_for_game_foreground()
+            if self.controls_enabled and recoverable and self.control and self.control.poll():
+                return self.manual_pause(source or previous or 'startup')
+            try:
+                image = self.ctrl.screenshot()
+            except RuntimeError as exc:
+                if recoverable and str(exc).startswith(('window_changed:client','window_minimized','empty_capture','capture_unavailable','capture_not_client_sized','native_job_')):
+                    return self.recover(str(exc), source or 'startup')
+                raise
+            state = self.recog.recognize(image, self.ctrl.window['client']).state
+            cells = None
+            if state == 'RouteMap' and self.policy.strategy is not None:
+                normalized = cv2.resize(image, tuple(self.profile['reference_size']))
+                try:
+                    cells = available_cells(normalized)
+                    self.policy.strategy.route_point(normalized, cells)
+                except RuntimeError:
+                    state = 'UNKNOWN'  # Map icons appear after the HUD during scrolling.
+            if state == 'BLOCKED':
+                if not recoverable:
+                    raise RuntimeError('blocked_screen')
+                return self.recover('blocked_screen', source or 'startup')
+            if (self.debug and state == 'UNKNOWN' and source in ('PostBattleRelic','DeckSelect','BattleVictory')
+                    and trace < 4 and time.monotonic()-started >= 2*(trace+1)):
+                save_image(diagnostic_home(self.root)/'captures'/f'wait-{time.time_ns()}-{source}.png',image)
+                trace += 1
+            repeats = repeats + 1 if state == previous else 1
+            if state == 'RouteMap' and self.policy.strategy is not None:
+                # The HUD appears before map recentering finishes. A repeated
+                # screen name alone does not make moving node coordinates ready.
+                settled = (cells is not None and previous_cells is not None
+                           and len(cells) == len(previous_cells)
+                           and all(abs(x-px) <= 3 and abs(y-py) <= 3
+                                   for (x,y),(px,py) in zip(cells, previous_cells)))
+                if not settled:
+                    cells_since = time.monotonic()
+                if cells_since is None or time.monotonic() - cells_since < 1.0:
+                    repeats = 1
+            else:
+                cells_since = None
+            previous_cells = cells
+            previous = state
+            changed = allow_same or state != source or source_image is None
+            if not changed and state == 'EventNext':
+                current = cv2.resize(image, tuple(self.profile['reference_size']))
+                old = cv2.resize(source_image, tuple(self.profile['reference_size']))
+                delta = cv2.absdiff(current[130:310,280:1010], old[130:310,280:1010])
+                changed = float((delta.max(axis=2) > 60).mean()) > .01
+            if state != 'UNKNOWN' and repeats >= 2 and changed and (targets is None or state in targets or (allow_same and state==source)):
+                return state, image
+            if targets is not None and state not in ('UNKNOWN', source) and state not in targets and repeats >= 2:
+                return state, image  # Re-plan only on a recognized screen.
+            self.guard.check()
+            time.sleep(.35)
+        if self.debug:
+            save_image(diagnostic_home(self.root)/'captures'/f'wait-timeout-{time.time_ns()}-{source}.png',image)
+        if self.retry_navigation and previous==source and repeats>=2:
+            raise RetryNavigation('navigation_not_delivered')
+        if not recoverable:
+            raise RuntimeError('next_state_timeout')
+        return self.recover('startup_screen_unrecognized' if source is None else 'next_state_timeout', source or 'startup')
+
+    def prepare_action(self, state):
+        # A new popup cancels the prior decision. Policy uses this newest image.
+        image = self.ctrl.screenshot()
+        observed = self.recog.recognize(image, self.ctrl.window['client']).state
+        if observed in ('UNKNOWN','BLOCKED') or (observed != state and observed not in self.profile.get('states',{})):
+            raise RuntimeError(f'pre_click_state_changed:{state}->{observed}')
+        if observed != state:
+            raise Reobserve(f'pre_click_state_changed:{state}->{observed}')
+        if state=='BattleAuto' and self.screen_checks is not None and not self.battle_settings_ready:
+            adjustment=self.screen_checks.battle_adjustment(image)
+            if adjustment:
+                name,point=adjustment
+                count=self.battle_adjustments.get(name,0)
+                if count>=(3 if name=='speed' else 2):raise RuntimeError('battle_setting_unconfirmed:'+name)
+                self.battle_adjustments[name]=count+1
+                self.log('BATTLE_SETTING',setting=name,attempt=count+1)
+                return Action(point,('BattleAuto','BattleVictory','BattleDefeat'),6),image
+            self.battle_settings_ready=True
+        elif state!='BattleAuto':
+            self.battle_adjustments={}
+            self.battle_settings_ready=False
+        if self.screen_checks is not None:
+            # After confirmed setup, end-of-battle HUD fades must not toggle it again.
+            details = {'battle_settings':'matched'} if state=='BattleAuto' and self.battle_settings_ready else self.screen_checks.check(state, image)
+            if details:
+                self.log('screen_check', state=state, **details)
+        action = self.policy.choose(state, cv2.resize(image, tuple(self.profile['reference_size'])))
+        return action, image
+
+    def run_once(self, run_id, *, max_actions=None, require_fresh=False):
+        try:
+            self.controls_enabled = True
+            self.shop_waited = False
+            state, image = self.stable(time.monotonic() + 15)
+            self.clear_pending()
+            saw_result = state == 'RunResult'
+            progress_time = time.monotonic()
+            progress_state, progress_image = None, None
+            entered_run = state not in ('ThemeTop', 'ThemeSelect')
+            retries={}
+            for step in (range(max_actions) if max_actions else itertools.count()):
+                self.pause_for_game_foreground()
+                if self.control and self.control.poll():
+                    state, image = self.manual_pause(state)
+                if state != 'RogueShop':
+                    self.shop_waited = False
+                elif self.shop_wait and not self.shop_waited and self.execute:
+                    state, image = self.wait_at_shop(image)
+                if state == 'RunResult':
+                    saw_result = True
+                entered_run |= state not in ('ThemeTop', 'ThemeSelect')
+                if state in ('ThemeTop', 'ThemeSelect') and entered_run and not saw_result:
+                    self.log('RUN_INCOMPLETE', reason='returned_without_result')
+                    entered_run = False
+                if state in ('ThemeTop', 'ThemeSelect') and saw_result:
+                    if self.debug:
+                        save_image(diagnostic_home(self.root) / 'captures' / f'{run_id}-COMPLETE.png', image)
+                    self.log('RUN_COMPLETE', result='reviewed_stage5_result_and_return')
+                    return True
+                normalized = cv2.resize(image, (1281,670))
+                region = normalized[130:585,280:1010]
+                progressed = state != progress_state or progress_image is None
+                if not progressed and state in ('EventNext','EventChoices','RestCoins','BattleAuto'):
+                    progressed = float((cv2.absdiff(region,progress_image).max(axis=2)>60).mean()) > .01
+                if progressed:
+                    progress_time = time.monotonic()
+                    progress_state, progress_image = state, region.copy()
+                elif time.monotonic()-progress_time > 120:
+                    state, image = self.recover('no_progress',state)
+                    progress_time = time.monotonic()
+                    continue
+                try:
+                    action, image = self.prepare_action(state)
+                except Reobserve:
+                    state, image = self.stable(time.monotonic()+15)
+                    continue
+                except RuntimeError as exc:
+                    if str(exc) == 'battle_defeat':
+                        raise
+                    state, image = self.recover(str(exc), state)
+                    continue
+                # A command arriving during recognition must cancel the prepared input.
+                if self.control and self.control.poll():
+                    state, image = self.manual_pause(state)
+                    continue
+                if self.debug:
+                    save_image(diagnostic_home(self.root) / 'captures' / f'{run_id}-{step}-{state}.png', image)
+                self.log('decision', step=step, state=state, point=action.point,
+                         targets=action.targets, dry_run=not self.execute)
+                if not self.execute:
+                    return False
+                if action.point is not None:
+                    # Current UI determines the action; no persistent input lock.
+                    point = point_to_client(action.point, self.profile['reference_size'], self.ctrl.window['client'])
+                    try:
+                        if action.drag_to is not None:
+                            end = point_to_client(action.drag_to, self.profile['reference_size'], self.ctrl.window['client'])
+                            focus = self.ctrl.drag(*point,*end)
+                        else:
+                            focus = self.ctrl.click(*point)
+                    except TouchRequiresBackground:
+                        # This exception is only raised before contact delivery.
+                        # All unknown/partially delivered input failures stay pending.
+                        self.clear_pending()
+                        if self.control is None or self.control.path is None:
+                            raise
+                        self.control.pause('game_foreground')
+                        state, image = self.manual_pause(state)
+                        continue
+                    self.log('input', state=state, **focus)
+                # Only opening a non-consuming detail page is replayable once.
+                retryable=state in ('ThemeTop','ThemeSelect','EventDetail','ShopDetail','RestDetail')
+                self.retry_navigation=retryable and retries.get(state,0)<1
+                if state=='BattleAuto':
+                    self.guard.check();time.sleep(.8)
+                try:
+                    new_state,new_image=self.stable(time.monotonic()+(6 if self.retry_navigation else action.timeout),action.targets,state,image,
+                        allow_same=action.drag_to is not None or state=='BattleAuto')
+                except RetryNavigation:
+                    retries[state]=retries.get(state,0)+1
+                    self.log('NAVIGATION_RETRY',state=state,attempt=retries[state])
+                    continue
+                finally:self.retry_navigation=False
+                if new_state!=state:retries={}
+                state,image=new_state,new_image
+                self.clear_pending()
+                self.log('transition_confirmed', state=state)
+            raise RuntimeError('action_limit')
+        except Exception as exc:
+            try:
+                save_image(diagnostic_home(self.root) / 'captures' / f'{run_id}-STOP.png', self.ctrl.screenshot())
+            except Exception:
+                pass
+            self.log('STOP', reason=str(exc))
+            raise
+        finally:
+            self.ctrl.release_input()
+
+
+def run_batch(count, run_once, between_runs, log):
+    """No retry or automatic resume; any exception prevents the next run."""
+    if not isinstance(count, int) or count < 1:
+        raise ValueError('runs_must_be_positive')
+    for index in range(1, count + 1):
+        if not run_once(index):
+            return 0  # A dry run cannot count as a completed game.
+        log('batch_progress', completed=index, requested=count)
+        if index < count:
+            between_runs(index)
+    log('BATCH_COMPLETE', completed=count, requested=count)
+    return count
