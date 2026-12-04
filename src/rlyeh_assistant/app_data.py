@@ -3,7 +3,8 @@ import hashlib,json,os,time
 from functools import lru_cache
 from pathlib import Path
 
-BUILD='2026.12.03-release.1'
+BUILD='2026.12.05-release.1'
+DEFAULT_DIFFICULTY='highest'
 
 @lru_cache(maxsize=16)
 def data_home(root):
@@ -56,6 +57,21 @@ def prune_diagnostics(root,max_bytes=200*1024*1024,max_age=30*86400):
                 except OSError:pass
     except OSError:pass
     return removed
+
+def completion_count(value):
+    """None represents an explicitly selected unlimited batch; zero is invalid."""
+    if str(value).strip().lower() in ('무제한', 'unlimited'):
+        return None
+    try:
+        return positive_count(value)
+    except ValueError:
+        raise ValueError('완료할 횟수는 1 이상의 정수 또는 무제한을 선택하세요.') from None
+
+
+def progress_text(completed, requested):
+    return (f'완료 {completed}회 · 무제한' if requested is None
+            else f'완료 {completed}/{requested}회')
+
 
 def positive_count(value):
     try:result=int(value)

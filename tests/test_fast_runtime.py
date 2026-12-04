@@ -39,7 +39,7 @@ class BatchTests(unittest.TestCase):
         gap.assert_not_called()
         log.assert_not_called()
 
-    def test_unbounded_or_empty_batches_rejected(self):
+    def test_zero_and_negative_batches_rejected(self):
         for count in [0, -1]:
             once = Mock()
             with self.assertRaises(ValueError):
@@ -77,6 +77,22 @@ class PreClickTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_battle_fade_reobserves_without_clicking_then_finds_result(self):
+        from rlyeh_assistant.fast_runtime import Reobserve
+        self.recog.recognize.return_value=Recognition('UNKNOWN',{})
+        with self.assertRaises(Reobserve):self.runner.prepare_action('BattleAuto')
+        self.ctrl.click.assert_not_called()
+        self.recog.recognize.side_effect=[Recognition(s,{}) for s in ('UNKNOWN','BattleVictory','BattleVictory')]
+        with patch('rlyeh_assistant.fast_runtime.time.sleep'):
+            state,_=self.runner.stable(__import__('time').monotonic()+2)
+        self.assertEqual(state,'BattleVictory');self.ctrl.click.assert_not_called()
+
+    def test_battle_blocked_popup_still_cancels_action(self):
+        self.recog.recognize.return_value=Recognition('BLOCKED',{})
+        with self.assertRaisesRegex(RuntimeError,'pre_click_state_changed'):
+            self.runner.prepare_action('BattleAuto')
+        self.ctrl.click.assert_not_called()
 
     def test_map_hud_waits_for_node_positions_to_settle(self):
         import time

@@ -1,6 +1,6 @@
 # 라이선스 · 소스 · 무보증
 
-Rlyeh Apocalypse Assistant v0.1.0
+Rlyeh Apocalypse Assistant v0.1.1
 
 Copyright (c) 2026 kekwkekw.
 

@@ -80,23 +80,6 @@
           ],
           "threshold": 0.94,
           "max_mae": 12.0
-        },
-        {
-          "template": "ThemeTop-2.png",
-          "roi": [
-            1176,
-            31,
-            34,
-            37
-          ],
-          "box": [
-            1179,
-            34,
-            28,
-            31
-          ],
-          "threshold": 0.94,
-          "max_mae": 12.0
         }
       ],
       "blocked": false,
@@ -278,23 +261,6 @@
             14,
             150,
             25
-          ],
-          "threshold": 0.94,
-          "max_mae": 12.0
-        },
-        {
-          "template": "ThemeResumeCommon-1.png",
-          "box": [
-            1182,
-            36,
-            28,
-            30
-          ],
-          "roi": [
-            1179,
-            33,
-            34,
-            36
           ],
           "threshold": 0.94,
           "max_mae": 12.0
@@ -2896,23 +2862,6 @@
             14,
             150,
             25
-          ],
-          "threshold": 0.94,
-          "max_mae": 12.0
-        },
-        {
-          "template": "ThemeTop-2.png",
-          "roi": [
-            1176,
-            31,
-            34,
-            37
-          ],
-          "box": [
-            1179,
-            34,
-            28,
-            31
           ],
           "threshold": 0.94,
           "max_mae": 12.0

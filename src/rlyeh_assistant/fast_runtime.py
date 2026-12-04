@@ -211,6 +211,11 @@ class FastRunner:
         # A new popup cancels the prior decision. Policy uses this newest image.
         image = self.ctrl.screenshot()
         observed = self.recog.recognize(image, self.ctrl.window['client']).state
+        if state=='BattleAuto' and observed=='UNKNOWN':
+            # The battle HUD disappears before the result panel is ready.
+            # Reobserve for the existing bounded interval; never click this frame.
+            self.log('BATTLE_TRANSITION_WAIT', observed=observed)
+            raise Reobserve('battle_result_transition')
         if observed in ('UNKNOWN','BLOCKED') or (observed != state and observed not in self.profile.get('states',{})):
             raise RuntimeError(f'pre_click_state_changed:{state}->{observed}')
         if observed != state:
@@ -347,14 +352,15 @@ class FastRunner:
 
 
 def run_batch(count, run_once, between_runs, log):
-    """No retry or automatic resume; any exception prevents the next run."""
-    if not isinstance(count, int) or count < 1:
+    """None repeats until stopped. Exceptions prevent the next run in either mode."""
+    if count is not None and (type(count) is not int or count < 1):
         raise ValueError('runs_must_be_positive')
-    for index in range(1, count + 1):
+    indices = itertools.count(1) if count is None else range(1, count + 1)
+    for index in indices:
         if not run_once(index):
             return 0  # A dry run cannot count as a completed game.
         log('batch_progress', completed=index, requested=count)
-        if index < count:
+        if count is None or index < count:
             between_runs(index)
     log('BATCH_COMPLETE', completed=count, requested=count)
     return count

@@ -1,4 +1,4 @@
-"""One owned worker, cooperative Stop, bounded counts, no game input in the GUI."""
+"""One owned worker, cooperative Stop, finite or unlimited batches, no game input in the GUI."""
 import json
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ import sys
 import threading
 import time
 import uuid
-from .app_data import data_home, BUILD
+from .app_data import data_home, BUILD, progress_text, DEFAULT_DIFFICULTY
 from .ipc import StopSignal
 
 
@@ -27,11 +27,11 @@ class Worker:
     def running(self):
         return self.process is not None and self.process.poll() is None
 
-    def start(self, runs, *, preflight=False, debug=False, difficulty='normal',
+    def start(self, runs, *, preflight=False, debug=False, difficulty=DEFAULT_DIFFICULTY,
               priority=('special','normal','event','exceed'), blessing='left', event_position='top',
               use_skip_tickets=True, shop_wait=0, resume=False, input_method='AnchoredTouch'):
         if self.running:raise ValueError('이미 실행 중입니다.')
-        if runs<1:raise ValueError('완료할 횟수는 1 이상이어야 합니다.')
+        if runs is not None and (type(runs) is not int or runs<1):raise ValueError('완료할 횟수는 1 이상 또는 무제한이어야 합니다.')
         if input_method not in ('AnchoredTouch', 'SendMessageCursorLease'):
             raise ValueError('invalid_input_method')
         directory=data_home(self.root)/'gui'
@@ -49,7 +49,7 @@ class Worker:
             python = Path(sys.executable)
             if python.name.lower() == 'pythonw.exe':
                 python = python.with_name('python.exe')
-        args=[str(python),'-u',str(self.root/'fast.py'),'--runs',str(runs),'--resume' if resume else '--start',
+        args=[str(python),'-u',str(self.root/'fast.py'),'--runs','unlimited' if runs is None else str(runs),'--resume' if resume else '--start',
               '--stop-file',str(self.stop_path),'--parent-pid',str(os.getpid()),
               '--control-file',str(self.control_path),'--shop-wait',str(shop_wait),
               '--input-method',input_method]
@@ -128,7 +128,7 @@ class Worker:
                 delivered=True
             except OSError:pass
         self._record({'event':'GUI_CONTROL_REQUEST',**row} if delivered else
-                     {'event':'CONTROL_ERROR','message':'일시정지/재개 요청을 전달하지 못했습니다. Stop 또는 F8을 사용하세요.'})
+                     {'event':'CONTROL_ERROR','message':'일시정지/재개 요청을 전달하지 못했습니다. 중단 버튼 또는 F8을 사용하세요.'})
         return delivered
 
 
@@ -138,7 +138,7 @@ def reason_text(reason):
         'cursor_inside_game':'커서를 게임 창 밖에 둔 뒤 다시 시작하세요.',
         'touch_requires_background':'터치 입력은 게임을 배경에 둡니다. GUI나 다른 창을 활성화한 뒤 다시 실행하세요.',
         'unsupported_window':'창 준비를 완료하지 못했습니다. 게임이 응답하는지 확인한 뒤 재개하세요.',
-        'window_maximized':'게임을 창 모드로 바꾼 뒤 Start를 누르세요.',
+        'window_maximized':'게임을 창 모드로 바꾼 뒤 시작을 누르세요.',
         'window_resize_failed':'게임 창 크기를 조정하지 못했습니다. 창 모드인지 확인하세요.',
         'window_resize_unconfirmed':'게임 창 크기가 목표값으로 적용되지 않았습니다. 창 모드인지 확인하세요.',
         'expected_one_game_window':'실행 중인 게임 창이 정확히 하나인지 확인하세요.',
@@ -174,7 +174,7 @@ def reason_text(reason):
         'no_fast_action':'아포칼립스 시작·지도·전투·보상 화면으로 이동한 뒤 재개하세요.',
         'startup_screen_unrecognized':'아포칼립스 시작·지도·전투·보상 화면으로 이동한 뒤 재개하세요.',
         'no_progress':'화면의 진행이 확인되지 않습니다. 게임 상태를 확인한 뒤 재개하세요.',
-        'window_lost':'게임 창이 닫혔습니다. 다시 실행한 뒤 Start를 누르세요.',
+        'window_lost':'게임 창이 닫혔습니다. 다시 실행한 뒤 시작을 누르세요.',
         'user_data_unwritable':'기록/설정을 저장할 사용자 폴더를 사용할 수 없습니다.',
     })
     messages['battle_defeat']='전투 패배 · 완료 횟수에 포함하지 않고 종료했습니다.'
@@ -185,19 +185,19 @@ def status_text(row):
     event=row.get('event')
     if event=='WINDOW_RESIZED':return f"게임 창 크기 조정 완료 · {row['after'][0]}×{row['after'][1]}"
     if event=='WORKER_READY':return '실행기 준비 · '+row['build']
-    if event=='PREPARING':return '현재 화면 확인 중 · 일시정지/Stop 사용 가능'
+    if event=='PREPARING':return '현재 화면 확인 중 · 일시정지/중단 사용 가능'
     if event=='OPTIONS_APPLIED':return '변경한 설정 적용 완료 · 남은 완료 목표 유지'
     if event=='CONTROL_ERROR':return row['message']
     if event=='NAVIGATION_RETRY':return '화면 이동 재시도 · '+state_text(row['state'])
     if event=='BATTLE_SETTING':return '전투 설정 자동 조정 · '+{'auto':'AUTO','speed':'배속'}.get(row['setting'],row['setting'])
-    if event=='PREFLIGHT' and row.get('preparation_required'):return '시작 가능 · Start에서 창을 자동 복원/조정한 뒤 화면을 확인합니다.'
+    if event=='PREFLIGHT' and row.get('preparation_required'):return '시작 가능 · 시작할 때 창을 자동 복원/조정한 뒤 화면을 확인합니다.'
     if event=='PREFLIGHT' and row.get('warning'):return '화면 인식 완료 · '+reason_text(row['warning'])
     if event=='PREFLIGHT':
         return '사전 검사 통과' if row.get('passed') else '시작 불가: '+reason_text(row.get('reason',''))
     if event=='RUN_START':return f"{row['run_index']}번째 판 진행 중"
     if event=='decision':return f"{row.get('run_index',1)}번째 판 · {state_text(row.get('state',''))}"
     if event in ('STOP','BATCH_STOP'):return '안전 중단: '+reason_text(row.get('reason',''))
-    if event=='BATCH_COMPLETE':return f"완료 · {row['completed']}/{row['requested']}회"
+    if event=='BATCH_COMPLETE':return progress_text(row['completed'],row['requested'])
     if event=='GUI_STOP_REQUEST':return '중단 요청 중 · 입력 해제와 종료 확인 대기'
     if event=='GUI_CONTROL_REQUEST':return '일시정지 요청 · 진행 중인 입력의 결과 확인 대기' if row['action']=='pause' else '재개 요청 · 현재 화면 확인 중'
     if event=='PAUSED' and row.get('reason')=='game_foreground':return '게임이 전경이어서 일시정지 · 다른 창을 활성화한 뒤 설정한 단축키/재개를 누르세요.'

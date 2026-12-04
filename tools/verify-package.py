@@ -111,6 +111,18 @@ def main():
     require('worker_resume_skip_off_shop_wait', '--resume' in args and '--start' not in args and
             '--no-skip-tickets' in args and args[args.index('--shop-wait')+1]=='30' and
             args[args.index('--input-method')+1]=='AnchoredTouch')
+    with patch('rlyeh_assistant.gui_process.subprocess.Popen',FakeProcess), \
+         patch('rlyeh_assistant.gui_process.threading.Thread'):
+        worker.start(None)
+    args=captured['args']
+    require('worker_unlimited_default_highest',args[args.index('--runs')+1]=='unlimited' and
+            args[args.index('--difficulty')+1]=='highest')
+    # Import the shipped GUI and theme without creating a worker or sending input.
+    from importlib import util
+    gui_spec=util.spec_from_file_location('raa_packaged_gui',ROOT/'gui.py')
+    gui_module=util.module_from_spec(gui_spec);gui_spec.loader.exec_module(gui_module)
+    require('gui_theme_import',callable(gui_module.build_interface))
+    require('gui_build_matches_manifest',gui_module.BUILD==manifest['build'])
     import tkinter as tk
     window=tk.Tk();window.withdraw();window.update_idletasks();window.destroy()
     require('tk_available',True)

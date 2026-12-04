@@ -8,10 +8,11 @@ from .image_io import read_image
 
 DEFAULT_PRIORITY = ('special', 'normal', 'event', 'exceed')
 DIFFICULTIES = ('normal', 'hard', 'eldritch', 'highest')
+from .app_data import DEFAULT_DIFFICULTY
 
 
 class Strategy:
-    def __init__(self, root, difficulty='normal', priority=DEFAULT_PRIORITY, blessing='left', event_position='top'):
+    def __init__(self, root, difficulty=DEFAULT_DIFFICULTY, priority=DEFAULT_PRIORITY, blessing='left', event_position='top'):
         if difficulty not in DIFFICULTIES or sorted(priority) != sorted(DEFAULT_PRIORITY):
             raise ValueError('invalid_strategy')
         if blessing not in ('left', 'middle', 'right'):

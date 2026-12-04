@@ -7,7 +7,8 @@ sys.path.insert(0,str(ROOT/'src'))
 from rlyeh_assistant import window as _dpi
 from rlyeh_assistant.gui_process import Worker,status_text
 from rlyeh_assistant.desktop_controls import Hotkey,Notifier,HOTKEYS,GuiInstance
-from rlyeh_assistant.app_data import BUILD,data_home,load_settings,save_settings,positive_count,prune_diagnostics
+from rlyeh_assistant.gui_theme import build_interface
+from rlyeh_assistant.app_data import BUILD,data_home,load_settings,save_settings,completion_count,progress_text,prune_diagnostics,DEFAULT_DIFFICULTY
 
 DIFFICULTY_LABELS={'노멀':'normal','하드':'hard','엘드리치':'eldritch','해방된 최고 난이도':'highest'}
 INPUT_LABELS={'터치 · 배경 실행 · 다른 작업 가능':'AnchoredTouch','기존 방식 · 마우스 동시 사용 불가':'SendMessageCursorLease'}
@@ -28,64 +29,9 @@ class App:
         area=_dpi.work_area(window.winfo_id());width=min(720,area[2]-area[0]-24);height=min(840,area[3]-area[1]-48)
         window.geometry(f'{width}x{height}+{max(area[0],area[2]-width-16)}+{area[1]+12}')
         window.minsize(min(520,width),min(460,height))
-        style=ttk.Style(window);style.configure('TLabel',font=('Malgun Gothic',10));style.configure('TButton',font=('Malgun Gothic',10),padding=5)
-        header=ttk.Frame(window,padding=(16,10));header.pack(fill='x')
-        ttk.Label(header,text='아포칼립스 · Fast',font=('Malgun Gothic',17,'bold')).pack(anchor='w')
-        ttk.Label(header,text=f'{label} · 빌드 {BUILD}').pack(anchor='w')
-        ttk.Label(header,text='현재 테마 · 최근 사신 · 현재 편성 / 진행 중인 판도 완료하면 1회',wraplength=660).pack(anchor='w')
-        menu=tk.Menu(window);help_menu=tk.Menu(menu,tearoff=False)
-        help_menu.add_command(label='사용 안내',command=lambda:self.open_document('USER_GUIDE'))
-        help_menu.add_command(label='라이선스 · 소스',command=lambda:self.open_document('LICENSE_NOTICE'))
-        help_menu.add_command(label='기록 폴더 열기',command=self.open_logs)
-        help_menu.add_command(label='오래된 진단 정리',command=self.prune)
-        help_menu.add_command(label='GUI 다시 열기',command=self.restart)
-        menu.add_cascade(label='도움말',menu=help_menu);window.configure(menu=menu)
-        footer=ttk.Frame(window,padding=(16,8));footer.pack(side='bottom',fill='x')
-        buttons=ttk.Frame(footer);buttons.pack(fill='x')
-        self.check=ttk.Button(buttons,text='사전 검사',command=lambda:self.start(True));self.check.pack(side='left')
-        self.start_button=ttk.Button(buttons,text='Start',command=lambda:self.start(False));self.start_button.pack(side='left',padx=6)
-        self.stop_button=ttk.Button(buttons,text='Stop',command=self.stop,state='disabled');self.stop_button.pack(side='left')
-        self.pause_button=ttk.Button(buttons,text='일시정지',command=self.toggle_pause,state='disabled');self.pause_button.pack(side='left',padx=6)
-        self.status=tk.StringVar(value='대기 · Start에서 창을 준비하고 현재 화면부터 진행합니다.')
-        self.status_label=ttk.Label(footer,textvariable=self.status,wraplength=660);self.status_label.pack(anchor='w',pady=(8,3))
-        self.progress=tk.StringVar(value='완료 0회');ttk.Label(footer,textvariable=self.progress).pack(anchor='w')
-        self.details=tk.Text(footer,height=4,wrap='word',font=('Malgun Gothic',9),state='disabled');self.details.pack(fill='x',pady=4)
-        outer=ttk.Frame(window);outer.pack(fill='both',expand=True)
-        self.canvas=tk.Canvas(outer,highlightthickness=0);scroll=ttk.Scrollbar(outer,orient='vertical',command=self.canvas.yview)
-        self.canvas.configure(yscrollcommand=scroll.set);scroll.pack(side='right',fill='y');self.canvas.pack(side='left',fill='both',expand=True)
-        body=ttk.Frame(self.canvas,padding=(16,6));content=self.canvas.create_window((0,0),window=body,anchor='nw')
-        body.bind('<Configure>',lambda e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
-        self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(content,width=e.width))
-        window.bind('<Configure>',lambda e:self.status_label.configure(wraplength=max(300,window.winfo_width()-40)) if e.widget==window else None)
-        self.canvas.bind_all('<MouseWheel>',self.wheel,add='+')
-        row=ttk.Frame(body);row.pack(fill='x',pady=5);ttk.Label(row,text='완료할 횟수',width=15).pack(side='left')
-        self.count=self.var('count','1')
-        self.count_box=ttk.Combobox(row,textvariable=self.count,values=('1','2','3','5','10','20'),width=7);self.count_box.pack(side='left');self.fixed.append(self.count_box)
-        self.debug=self.var('debug',False,boolean=True)
-        self.debug_box=ttk.Checkbutton(row,text='디버그 화면 저장',variable=self.debug);self.debug_box.pack(side='left',padx=12);self.fixed.append(self.debug_box)
-        for label,key,values,fixed in (
-            ('난이도','difficulty',tuple(DIFFICULTY_LABELS),False),
-            ('경로 우선순위','priority',tuple(PRIORITY_LABELS),False),
-            ('일반 이벤트','event_position',('맨 위 · 진행 성향','맨 아래 · 거절 성향'),False),
-            ('은총 선택','blessing',('왼쪽','가운데','오른쪽'),False),
-            ('일시정지 단축키','pause_key',tuple(HOTKEYS),True),
-            ('입력 방식','input_method',tuple(INPUT_LABELS),True)):
-            variable=self.var(key,values[0],values=values);setattr(self,key,variable)
-            row=ttk.Frame(body);row.pack(fill='x',pady=4);ttk.Label(row,text=label,width=15).pack(side='left')
-            box=ttk.Combobox(row,textvariable=variable,values=values,state='readonly');box.pack(side='left',fill='x',expand=True)
-            (self.fixed if fixed else self.mutable).append(box)
-        self.skip_tickets=self.var('skip_tickets',True,boolean=True);self.shop_enabled=self.var('shop_enabled',False,boolean=True)
-        for text,variable in [('일반 전투에 스킵 티켓 사용',self.skip_tickets),('숍 도착 시 대기 · 직접 조작하면 재개할 때까지 정지',self.shop_enabled)]:
-            box=ttk.Checkbutton(body,text=text,variable=variable);box.pack(anchor='w',pady=4);self.mutable.append(box)
-        row=ttk.Frame(body);row.pack(fill='x',pady=4);ttk.Label(row,text='숍 대기 시간',width=15).pack(side='left')
-        self.shop_seconds=self.var('shop_seconds','30',values=('10','20','30','40','50','60'))
-        box=ttk.Combobox(row,textvariable=self.shop_seconds,values=('10','20','30','40','50','60'),state='readonly',width=6);box.pack(side='left');self.mutable.append(box)
-        ttk.Label(row,text='초').pack(side='left')
-        self.notify_enabled=self.var('notify_enabled',True,boolean=True);self.notify_sound=self.var('notify_sound',False,boolean=True)
-        for text,var in [('도착 알림',self.notify_enabled),('소리',self.notify_sound)]:ttk.Checkbutton(row,text=text,variable=var).pack(side='left',padx=8)
-        ttk.Label(body,text='일시정지 중 옵션 변경 → 재개 시 적용합니다. 완료 목표는 유지됩니다.\n난이도는 다음 난이도 선택부터 적용됩니다. AUTO·배속은 자동으로 맞춥니다.\n게임 창 크기는 Start·재개에서 자동 조정합니다.',wraplength=640).pack(anchor='w',pady=10)
-        ttk.Label(body,text='터치: 다른 창에서 마우스 사용 가능 · 게임 전경 전환 시 일시정지\n입력 순간 투명화와 겹친 창 클릭 간섭이 있을 수 있습니다.\n게임 직접 조작 전 일시정지 · F8 비상 중단 · 가챠/유료 재화 사용 안 함',wraplength=640).pack(anchor='w',pady=5)
-        self.append('설정은 재실행 후에도 유지됩니다. 현재 화면부터 자동 시작하며, 요청한 횟수 뒤 종료합니다.')
+        self.completed=0;self.requested=1
+        build_interface(self,label,DIFFICULTY_LABELS,INPUT_LABELS,PRIORITY_LABELS,HOTKEYS,DEFAULT_DIFFICULTY,BUILD)
+        self.append('설정은 재실행 후에도 유지됩니다. 현재 화면부터 시작합니다. 지정 횟수 완료 시 종료하며, 무제한은 중단 버튼/F8로 종료합니다.')
         window.protocol('WM_DELETE_WINDOW',self.close);window.after(80,self.poll)
         for var in self.vars.values():var.trace_add('write',self.schedule_save)
         self.save_job=None;prune_diagnostics(ROOT)
@@ -135,6 +81,15 @@ class App:
             widget.configure(state=('normal' if widget is self.count_box or not isinstance(widget,ttk.Combobox) else 'readonly') if available else 'disabled')
         self.stop_button.configure(state='normal' if running else 'disabled')
         self.pause_button.configure(state='normal' if running and self.mode=='run' else 'disabled')
+        self.edit_hint.configure(text='선택 전략을 바꾼 뒤 재개하면 적용됩니다. 완료 목표는 유지됩니다.' if self.paused else '진행 중인 판도 완료하면 1회로 집계합니다.')
+        self.update_progress_bar()
+
+    def update_progress_bar(self):
+        self.progress_bar.stop()
+        if self.requested is None:
+            self.progress_bar.configure(mode='indeterminate',maximum=100,value=0)
+            if self.busy and not self.paused and self.mode=='run':self.progress_bar.start(80)
+        else:self.progress_bar.configure(mode='determinate',maximum=max(1,self.requested),value=self.completed)
     def start(self,preflight):
         if self.busy or self.closing:return
         try:
@@ -143,7 +98,8 @@ class App:
             disk=re.search(r"BUILD\s*=\s*['\"]([^'\"]+)",text)
             if disk and disk[1]!=BUILD:
                 self.persist();self.restart();return
-            count=1 if preflight else positive_count(self.count.get())
+            count=1 if preflight else completion_count(self.count.get())
+            self.completed=0;self.requested=count
             self.finished=False;self.mode='check' if preflight else 'run';self.paused=False
             self.pause_button.configure(text='일시정지')
             if not preflight:
@@ -151,11 +107,11 @@ class App:
                 except RuntimeError as exc:self.hotkey=None;self.append('단축키 사용 불가 · GUI 버튼 사용: '+str(exc))
             self.persist()
             self.worker.start(count,preflight=preflight,debug=self.debug.get(),input_method=INPUT_LABELS[self.input_method.get()],resume=True,**self.options())
-            self.controls(True);self.progress.set('화면 검사' if preflight else f'완료 0/{count}회 · 현재 판 포함')
+            self.controls(True);self.progress.set('화면 검사' if preflight else progress_text(0,count)+' · 현재 판 포함')
             self.status.set('준비 중 · 창 자동 조정 및 현재 화면 확인')
         except Exception as exc:
             if self.hotkey:self.hotkey.close();self.hotkey=None
-            self.status.set(str(exc))
+            self.status.set(str(exc));self.append(str(exc));self.log_fold.set_open(True)
     def toggle_pause(self):
         if not self.busy or self.mode!='run' or self.closing:return
         desired=not self.paused
@@ -172,6 +128,7 @@ class App:
         if self.hotkey:self.hotkey.close();self.hotkey=None
         if self.notifier:self.notifier.close();self.notifier=None
         if self.instance:self.instance.close();self.instance=None
+        self.progress_bar.stop()
         self.window.destroy()
     def restart(self):
         if self.busy:self.append('실행을 마친 뒤 GUI를 다시 열 수 있습니다.');return
@@ -185,7 +142,13 @@ class App:
             text=status_text(row)
             if text:self.status.set(text);self.append(text)
             event=row.get('event')
-            if event=='batch_progress':self.progress.set(f"완료 {row['completed']}/{row['requested']}회")
+            if event=='batch_progress':
+                self.completed=row['completed'];self.requested=row['requested']
+                self.progress.set(progress_text(self.completed,self.requested));self.update_progress_bar()
+            if event in ('STOP','BATCH_STOP','CONTROL_ERROR') or (event=='PREFLIGHT' and not row.get('passed')):
+                self.log_fold.set_open(True)
+            if event=='PAUSED' and row.get('reason') not in ('manual','game_foreground','shop_wait'):
+                self.log_fold.set_open(True)
             if event=='BATCH_COMPLETE':self.finished=True
             if event in ('PAUSED','RESUMED'):
                 self.paused=event=='PAUSED';self.pause_button.configure(text='설정 적용 · 재개' if self.paused else '일시정지');self.controls(True)
@@ -200,8 +163,8 @@ class App:
                 if self.hotkey:self.hotkey.close();self.hotkey=None
                 self.paused=False;self.pause_button.configure(text='일시정지');self.controls(False)
                 code=row['exit_code']
-                if code==130:self.status.set('중단됨 · 현재 화면에서 다시 Start할 수 있습니다.')
-                elif code!=0:self.append('실행 종료 · 위 원인을 확인한 뒤 다시 Start할 수 있습니다.')
+                if code==130:self.status.set('중단됨 · 현재 화면에서 다시 시작할 수 있습니다.')
+                elif code!=0:self.append('실행 종료 · 위 원인을 확인한 뒤 다시 시작할 수 있습니다.');self.log_fold.set_open(True)
                 elif self.mode=='run' and not self.finished:self.status.set('실행 종료 · 완료 기록 없음')
                 self.append('기록: '+str(self.worker.log_path))
                 if self.closing:self.destroy();return

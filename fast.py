@@ -1,4 +1,4 @@
-"""One Fast run by default; explicit bounded batches stop on every failure."""
+"""One Fast run by default; finite or unlimited batches stop on every failure."""
 import argparse
 import hashlib
 import json
@@ -14,9 +14,9 @@ from rlyeh_assistant.recognizer import Recognizer
 from rlyeh_assistant.safety import StopGuard
 from rlyeh_assistant.window import find_game, cursor_position, fit_game_client, window_plan
 from rlyeh_assistant.preflight import startup_checks, ScreenChecks, runtime_profile
-from rlyeh_assistant.strategy import Strategy, DEFAULT_PRIORITY, DIFFICULTIES
+from rlyeh_assistant.strategy import Strategy, DEFAULT_PRIORITY, DIFFICULTIES, DEFAULT_DIFFICULTY
 from rlyeh_assistant.session_control import SessionControl
-from rlyeh_assistant.app_data import data_home,diagnostic_home,BUILD
+from rlyeh_assistant.app_data import data_home,diagnostic_home,BUILD,completion_count
 from rlyeh_assistant.ipc import StopSignal
 
 
@@ -35,7 +35,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--execute', action='store_true')
     parser.add_argument('--debug', action='store_true')
-    parser.add_argument('--difficulty', choices=DIFFICULTIES, default='normal')
+    parser.add_argument('--difficulty', choices=DIFFICULTIES, default=DEFAULT_DIFFICULTY)
     parser.add_argument('--priority', default=','.join(DEFAULT_PRIORITY))
     parser.add_argument('--event-position', choices=('top','bottom'), default='top')
     parser.add_argument('--blessing', choices=('left','middle','right'), default='left')
@@ -50,7 +50,7 @@ def main():
     parser.add_argument('--stop-file', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--stop-signal',help=argparse.SUPPRESS)
     parser.add_argument('--parent-pid',type=int,help=argparse.SUPPRESS)
-    parser.add_argument('--runs', type=int, default=1, help='Exact positive completion count; default 1')
+    parser.add_argument('--runs', type=completion_count, default=1, help='Positive completion count or unlimited; default 1')
     parser.add_argument('--max-seconds', type=int, help='Optional active run deadline in seconds')
     parser.add_argument('--max-actions', type=int, help='Optional diagnostic decision limit')
     args = parser.parse_args()
@@ -59,7 +59,7 @@ def main():
     args.resume = not args.start_normal
     args.max_seconds = args.max_seconds if args.max_seconds is not None else float('inf')
     args.max_actions = args.max_actions if args.max_actions is not None else None
-    if args.runs < 1 or args.max_seconds <= 0 or (args.max_actions is not None and args.max_actions < 1):
+    if args.max_seconds <= 0 or (args.max_actions is not None and args.max_actions < 1):
         parser.error('counts and optional limits must be positive')
     if args.shop_wait and args.control_file is None:
         parser.error('--shop-wait requires GUI session controls')
@@ -104,7 +104,7 @@ def main():
 
     try:
         touch_runtime = initialize(ROOT, args.input_method)
-        guard = StopGuard(ROOT, max_seconds=90 if args.preflight else args.runs * args.max_seconds + 5 * (args.runs - 1) + 60,
+        guard = StopGuard(ROOT, max_seconds=90 if args.preflight else (float('inf') if args.runs is None else args.runs * args.max_seconds + 5 * (args.runs - 1) + 60),
                           request_file=args.stop_file,parent_pid=args.parent_pid,
                           stop_signal=StopSignal(args.stop_signal,create=False) if args.stop_signal else None)
         guard.cleanup=interrupted
