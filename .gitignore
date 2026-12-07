@@ -58,6 +58,7 @@ docs/*
 !docs/RELEASE_V0_1_0.md
 !docs/RELEASE_V0_1_1.md
 !docs/RELEASE_V0_1_2.md
+!docs/RELEASE_V0_1_3.md
 
 # Current GUI design proposal (no game assets).
 !docs/GUI_DESIGN.md

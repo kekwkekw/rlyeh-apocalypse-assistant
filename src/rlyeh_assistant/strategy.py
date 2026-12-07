@@ -45,10 +45,14 @@ class Strategy:
         return point[0] + template.shape[1]//2, 340
 
     @staticmethod
-    def _match(image, template):
+    def _match(image, template, mask=None):
         if template is None:
             raise RuntimeError('missing_strategy_template')
-        result = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
+        result = (cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
+                  if mask is None else
+                  cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED, mask=mask))
+        if mask is not None:
+            result = np.nan_to_num(result, nan=-1.0, posinf=-1.0, neginf=-1.0)
         _, score, _, point = cv2.minMaxLoc(result)
         return score, point
 
@@ -57,9 +61,19 @@ class Strategy:
         roi = image[roi_top:roi_bottom]
         roi_gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY) if roi.ndim == 3 else roi
         points = []
-        for name in ('selected-left.png', 'selected-right.png'):
+        for name, is_left in (('selected-left.png', True), ('selected-right.png', False)):
             template = read_image(self.images / name, cv2.IMREAD_GRAYSCALE)
-            score, point = self._match(roi_gray, template)
+            if template is None:
+                raise RuntimeError('missing_strategy_template')
+            # Exclude the inner card quadrant so Lv/skip-available badges cannot
+            # drop correlation when the golden corner arrow contracts inward.
+            mask = np.full(template.shape, 255, np.uint8)
+            if template.shape[0] > 9 and template.shape[1] > 9:
+                if is_left:
+                    mask[9:, 9:] = 0
+                else:
+                    mask[9:, :-9] = 0
+            score, point = self._match(roi_gray, template, mask=mask)
             if score < .85:
                 raise RuntimeError('selected_theme_not_visible')
             x, y = point
@@ -69,7 +83,7 @@ class Strategy:
                 raise RuntimeError('selected_theme_not_visible')
             points.append((x, y + roi_top))
         left, right = points
-        # Reviewed returned Zeus card has a 361px anchor-origin span (360..382px across pulse).
+        # Reviewed returned Zeus card has a 361px anchor-origin span (359..383px across pulse).
         # The clickable card is wider because the corner crops have padding.
         if not 348 <= right[0]-left[0] <= 412 or abs(right[1]-left[1]) > 4:
             raise RuntimeError('selected_theme_ambiguous')

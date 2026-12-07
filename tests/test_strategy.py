@@ -113,6 +113,22 @@ class StrategyTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'selected_theme_not_visible'):
             strategy.selected_theme_point(partial)
 
+    def test_selected_theme_ignores_inner_skip_badge_and_flat_background(self):
+        left, right = self._make_theme_corners()
+        strategy = Strategy(self.root)
+        # Bright badge text inside the inner card quadrants (e.g. Lv / 스킵 가능)
+        # must not degrade correlation when the arrow contracts inward.
+        canvas = np.full((670,1281,3), 25, np.uint8)
+        canvas[421:447, 23:47] = left
+        canvas[421:447, 383:409] = right
+        canvas[430:447, 383:400] = (240, 240, 255)  # bright badge in inner bottom-left of right corner
+        canvas[430:447, 32:47] = (230, 230, 230)    # bright Lv text in inner bottom-right of left corner
+        self.assertEqual(strategy.selected_theme_point(canvas), (203, 511))
+        # Completely flat canvas must cleanly reject without NaN/Inf.
+        flat = np.full((670,1281,3), 20, np.uint8)
+        with self.assertRaisesRegex(RuntimeError, 'selected_theme_not_visible'):
+            strategy.selected_theme_point(flat)
+
 
 if __name__ == '__main__':
     unittest.main()
