@@ -13,11 +13,11 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.1.1'
+VERSION = '0.1.2'
 PACKAGES = ('maa','MaaAgentBinary','numpy','numpy.libs','cv2','strenum')
 DISTRIBUTIONS = {'maafw':'5.16.0','MaaAgentBinary':'1.0.1','numpy':'2.5.4',
                  'opencv-python':'5.0.0.93','StrEnum':'0.5.0'}
-DOCS = ('USER_GUIDE.md','LICENSE_NOTICE.md','SOURCE_BUILD.md','VALIDATION.md','RELEASE_V0_1_0.md','RELEASE_V0_1_1.md','GUI_DESIGN.md','gui-preview.html')
+DOCS = ('USER_GUIDE.md','LICENSE_NOTICE.md','SOURCE_BUILD.md','VALIDATION.md','RELEASE_V0_1_0.md','RELEASE_V0_1_1.md','RELEASE_V0_1_2.md','GUI_DESIGN.md','gui-preview.html')
 
 
 def sha(path):
@@ -116,8 +116,10 @@ def main():
     for doc in ('USER_GUIDE','LICENSE_NOTICE'):
         (package/(doc+'.html')).write_text(html_document((ROOT/'docs'/(doc+'.md')).read_text(encoding='utf-8')),encoding='utf-8')
     (package/'START_HERE.txt').write_text(f'Rlyeh Apocalypse Assistant {release_id}\n\n'
-        '1. ZIP 전체를 쓰기 가능한 새 폴더에 풉니다.\n2. USER_GUIDE.html을 읽습니다.\n'
-        '3. RlyehApocalypseAssistant.exe를 실행합니다. 실행만으로 게임을 시작하지 않습니다.\n'
+        '1. 압축을 풀기 전 ZIP 파일 우클릭 -> 속성 -> 일반 -> 차단 해제(보일 경우) 적용을 권장합니다.\n'
+        '2. ZIP 전체를 쓰기 가능한 새 폴더에 풉니다. USER_GUIDE.html을 읽습니다.\n'
+        '3. RlyehApocalypseAssistant.exe를 실행합니다. SmartScreen 경고 시 추가 정보 -> 실행.\n'
+        '   실행만으로 게임을 시작하지 않습니다. DLL 로드 오류가 나면 Microsoft Visual C++ 재배포 가능 패키지(x64)를 설치하세요.\n'
         'Python 별도 설치 불필요 / 한국어 UI ON / Start·재개가 창 자동 준비 / 배율 고정 없음.\n'
         'GUI 제목에서 버전과 빌드를 확인하세요. 이전 ZIP은 자동 갱신되지 않습니다.\n'
         '가챠·유료 재화 금지. F6 일시정지/재개, Stop·F8 중단.\n'

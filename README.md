@@ -3,16 +3,17 @@
 사신전기 루루이에 소녀대 X Windows판의 아포칼립스 모드를 반복하는 비공식 자동화 프로그램입니다.
 **MaaFramework 기반 화면 인식과 정상 UI 입력**으로 동작하며, 한국어 패치와는 독립적으로 개발·배포합니다.
 
-현재 버전은 **v0.1.1 / 2026-12-05**입니다. [릴리스 다운로드](https://github.com/kekwkekw/rlyeh-apocalypse-assistant/releases/latest) · [변경 내용](docs/RELEASE_V0_1_1.md) · [검증 범위](docs/VALIDATION.md)
+현재 버전은 **v0.1.2 / 2026-12-07**입니다. [릴리스 다운로드](https://github.com/kekwkekw/rlyeh-apocalypse-assistant/releases/latest) · [변경 내용](docs/RELEASE_V0_1_2.md) · [검증 범위](docs/VALIDATION.md)
 
-v0.1.1은 첫 화면의 도감 아이콘 필수 조건을 없애고, 무제한 반복과 최고 해방 난이도 기본값, 저채도 석판·금속 느낌의 GUI를 반영했습니다. [GUI 디자인](docs/GUI_DESIGN.md)
+v0.1.2는 판 완료 후 테마 선택 화면에서 선택된 테마 카드의 강조 테두리를 놓쳐 일시정지하던 문제를 개선하고, 실행 전 차단 해제·런타임 안내를 보강했습니다. [GUI 디자인](docs/GUI_DESIGN.md)
 
 ## 설치와 실행
 
-1. 릴리스의 **`rlyeh-apocalypse-assistant-v0.1.1-windows-x64.zip`**을 받아 게임 폴더 밖의 새 폴더에 전부 풉니다. GitHub의 자동 생성 `Source code` ZIP은 실행 패키지가 아닙니다.
-2. **`RlyehApocalypseAssistant.exe`**를 실행합니다. Python 별도 설치나 관리자 권한은 필요 없습니다.
-3. [Rlyeh Korean](https://github.com/kekwkekw/rlyeh-ko)이 활성화된 게임에서 아포칼립스 화면을 열고, GUI에서 완료 횟수·옵션을 정한 뒤 **시작**를 누릅니다.
-4. **F6** 또는 GUI로 일시정지·재개합니다. **중단 / F8**은 실행 종료입니다. 일시정지 단축키는 변경할 수 있습니다.
+1. **압축 해제 전 ZIP 차단 해제(권장)**: 릴리스의 **`rlyeh-apocalypse-assistant-v0.1.2-windows-x64.zip`**을 받은 뒤 마우스 오른쪽 클릭 → **속성** → **일반** 탭 하단의 **보안: `차단 해제` 체크 → 확인**을 누릅니다. (`차단 해제` 항목이 보이지 않으면 그대로 진행합니다.)
+2. ZIP 전체를 게임 폴더 밖의 새 폴더에 전부 풉니다. GitHub의 자동 생성 `Source code` ZIP은 실행 패키지가 아닙니다.
+3. **`RlyehApocalypseAssistant.exe`**를 실행합니다. (`Windows의 PC 보호` 경고가 뜨면 `추가 정보` → `실행`을 누릅니다.) Python 별도 설치나 관리자 권한은 필요 없습니다. 만약 시작 시 DLL 로드 오류가 발생하면 **Microsoft Visual C++ 2015–2022 재배포 가능 패키지(x64)**를 설치하세요.
+4. [Rlyeh Korean](https://github.com/kekwkekw/rlyeh-ko)이 활성화된 게임에서 아포칼립스 화면을 열고, GUI에서 완료 횟수·옵션을 정한 뒤 **시작**을 누릅니다.
+5. **F6** 또는 GUI로 일시정지·재개합니다. **중단 / F8**은 실행 종료입니다. 일시정지 단축키는 변경할 수 있습니다.
 
 시작과 재개는 게임 창의 크기·최대화·최소화를 자동으로 준비합니다. 현재 판이 진행 중이면 남은 부분부터 이어가며, 그 판을 완료하면 요청 횟수의 1회로 셉니다. 실행 파일만 따로 옮기지 마세요.
 

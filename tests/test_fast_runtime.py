@@ -94,6 +94,35 @@ class PreClickTests(unittest.TestCase):
             self.runner.prepare_action('BattleAuto')
         self.ctrl.click.assert_not_called()
 
+    def test_theme_select_reobserves_without_clicking_then_recovers(self):
+        from rlyeh_assistant.fast_runtime import Reobserve
+        self.recog.recognize.return_value = Recognition('ThemeSelect', {})
+        self.runner.policy.choose = Mock(side_effect=[
+            RuntimeError('selected_theme_not_visible'),
+            RuntimeError('selected_theme_ambiguous'),
+            Action((200, 510), ('ThemeTop',)),
+        ])
+        with self.assertRaises(Reobserve):
+            self.runner.prepare_action('ThemeSelect')
+        with self.assertRaises(Reobserve):
+            self.runner.prepare_action('ThemeSelect')
+        action, _ = self.runner.prepare_action('ThemeSelect')
+        self.assertEqual(action.point, (200, 510))
+        self.assertEqual(self.runner.theme_select_retries, 0)
+        self.ctrl.click.assert_not_called()
+
+    def test_theme_select_stops_after_bounded_reobservations(self):
+        from rlyeh_assistant.fast_runtime import Reobserve
+        self.recog.recognize.return_value = Recognition('ThemeSelect', {})
+        self.runner.policy.choose = Mock(side_effect=RuntimeError('selected_theme_not_visible'))
+        for _ in range(3):
+            with self.assertRaises(Reobserve):
+                self.runner.prepare_action('ThemeSelect')
+        with self.assertRaisesRegex(RuntimeError, 'selected_theme_not_visible'):
+            self.runner.prepare_action('ThemeSelect')
+        self.assertEqual(self.runner.theme_select_retries, 0)
+        self.ctrl.click.assert_not_called()
+
     def test_map_hud_waits_for_node_positions_to_settle(self):
         import time
         self.runner.policy.strategy = Mock()

@@ -1,4 +1,4 @@
-# v0.1.1 소스와 빌드
+# v0.1.2 소스와 빌드
 
 직접 작성 코드는 AGPL-3.0-only. 수정 Maa 코드는 LGPL v3이며 native/maa-touch/LICENSE.md를 유지합니다. 게임 인식 조각은 ASSET_NOTICE.md의 별도 권리를 따릅니다.
 
@@ -23,7 +23,7 @@ tools/collect-release-deps.py는 고정 소스·하위 모듈·고지를 수집�
 
 ## 실행 패키지 빌드
 
-.venv\Scripts\python.exe tools/build-release.py로 새 dist/v0.1.1를 만듭니다. 기존 출력 폴더는 덮어쓰지 않습니다. 후보 재빌드는 --candidate rcN으로 사용하지 않은 번호를 지정합니다. 정식 릴리스는 해당 태그의 소스에서 빌드합니다.
+.venv\Scripts\python.exe tools/build-release.py로 새 dist/v0.1.2를 만듭니다. 기존 출력 폴더는 덮어쓰지 않습니다. 후보 재빌드는 --candidate rcN으로 사용하지 않은 번호를 지정합니다. 정식 릴리스는 해당 태그의 소스에서 빌드합니다.
 
 빌더는 동봉 Python·고정 패키지·인식 조각만 허용 목록으로 복사하고 MaaWin32ControlUnit.dll만 수정 빌드로 교체합니다. 다른 Maa DLL은 manifest와 일치해야 합니다. source·third-party-source ZIP과 SHA256SUMS.txt를 만듭니다. .NET Framework 4 csc.exe로 Launcher.cs를 컴파일하며 python314._pth로 시스템 Python 경로를 차단합니다.
 

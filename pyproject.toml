@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rlyeh-apocalypse-assistant"
-version = "0.1.1"
+version = "0.1.2"
 description = "Unofficial Apocalypse mode automation for Rlyeh Shoujotai X (Windows)"
 authors = [{name = "kekwkekw"}]
 license = "AGPL-3.0-only"

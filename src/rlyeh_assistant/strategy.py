@@ -53,18 +53,28 @@ class Strategy:
         return score, point
 
     def selected_theme_point(self, image):
+        roi_top, roi_bottom = 380, 490
+        roi = image[roi_top:roi_bottom]
+        roi_gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY) if roi.ndim == 3 else roi
         points = []
         for name in ('selected-left.png', 'selected-right.png'):
-            score, point = self._match(image[400:450], read_image(self.images/name))
-            if score < .88:
+            template = read_image(self.images / name, cv2.IMREAD_GRAYSCALE)
+            score, point = self._match(roi_gray, template)
+            if score < .85:
                 raise RuntimeError('selected_theme_not_visible')
-            points.append(point)
+            x, y = point
+            patch = roi_gray[y:y+template.shape[0], x:x+template.shape[1]]
+            bright = template > 190
+            if bright.any() and float(patch[bright].mean()) < float(template[bright].mean()) * .65:
+                raise RuntimeError('selected_theme_not_visible')
+            points.append((x, y + roi_top))
         left, right = points
-        # Reviewed returned Zeus card has a 361px anchor-origin span.
+        # Reviewed returned Zeus card has a 361px anchor-origin span (360..382px across pulse).
         # The clickable card is wider because the corner crops have padding.
-        if not 355 <= right[0]-left[0] <= 405 or abs(right[1]-left[1]) > 3:
+        if not 348 <= right[0]-left[0] <= 412 or abs(right[1]-left[1]) > 4:
             raise RuntimeError('selected_theme_ambiguous')
-        return (left[0]+right[0])//2, 510
+        click_y = min(620, max(460, (left[1] + right[1]) // 2 + 90))
+        return (left[0]+right[0])//2, click_y
 
     def difficulty_point(self, image):
         names = ('eldritch', 'hard', 'normal') if self.difficulty == 'highest' else (self.difficulty,)

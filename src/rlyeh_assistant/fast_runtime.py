@@ -38,6 +38,7 @@ class FastRunner:
         self.battle_adjustments={}
         self.battle_settings_ready=False
         self.retry_navigation=False
+        self.theme_select_retries=0
 
     def clear_pending(self):
         try:
@@ -104,6 +105,7 @@ class FastRunner:
                 self.control.pause(str(exc));continue
             self.battle_adjustments={}
             self.battle_settings_ready=False
+            self.theme_select_retries=0
             self.log('RESUMED',state=state)
             return state,image
 
@@ -238,13 +240,28 @@ class FastRunner:
             details = {'battle_settings':'matched'} if state=='BattleAuto' and self.battle_settings_ready else self.screen_checks.check(state, image)
             if details:
                 self.log('screen_check', state=state, **details)
-        action = self.policy.choose(state, cv2.resize(image, tuple(self.profile['reference_size'])))
+        if state != 'ThemeSelect':
+            self.theme_select_retries = 0
+        try:
+            action = self.policy.choose(state, cv2.resize(image, tuple(self.profile['reference_size'])))
+        except RuntimeError as exc:
+            reason = str(exc)
+            if state == 'ThemeSelect' and reason in ('selected_theme_not_visible', 'selected_theme_ambiguous') and self.theme_select_retries < 3:
+                self.theme_select_retries += 1
+                self.log('THEME_SELECT_WAIT', reason=reason, attempt=self.theme_select_retries)
+                raise Reobserve(reason) from None
+            if state == 'ThemeSelect':
+                self.theme_select_retries = 0
+            raise
+        if state == 'ThemeSelect':
+            self.theme_select_retries = 0
         return action, image
 
     def run_once(self, run_id, *, max_actions=None, require_fresh=False):
         try:
             self.controls_enabled = True
             self.shop_waited = False
+            self.theme_select_retries = 0
             state, image = self.stable(time.monotonic() + 15)
             self.clear_pending()
             saw_result = state == 'RunResult'

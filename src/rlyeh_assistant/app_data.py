@@ -3,7 +3,7 @@ import hashlib,json,os,time
 from functools import lru_cache
 from pathlib import Path
 
-BUILD='2026.12.05-release.1'
+BUILD='2026.12.07-release.1'
 DEFAULT_DIFFICULTY='highest'
 
 @lru_cache(maxsize=16)
