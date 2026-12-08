@@ -12,13 +12,16 @@ REFERENCE = [1281, 670]
 TICKET_BOX = (1180, 571, 59, 22)
 
 
-def ticket_glyphs(image):
-    x,y,w,h = TICKET_BOX
-    patch = image[y:y+h,x:x+w]
-    if patch.shape[:2] != (h,w):
-        raise RuntimeError('ticket_count_unreadable')
-    mask = cv2.inRange(patch, (190,190,190), (255,255,255))
+def _resize_to_reference(image, reference):
+    interp = cv2.INTER_CUBIC if image.shape[1] < reference[0] else cv2.INTER_AREA
+    return cv2.resize(image, tuple(reference), interpolation=interp)
+
+
+def _extract_ticket_glyphs(gray, threshold):
+    mask = (gray >= threshold).astype(np.uint8) * 255
     columns = np.flatnonzero(mask.any(axis=0))
+    if not len(columns):
+        return None
     groups = np.split(columns, np.where(np.diff(columns)>1)[0]+1)
     glyphs = []
     for group in groups:
@@ -27,12 +30,26 @@ def ticket_glyphs(image):
         part = mask[:,group[0]:group[-1]+1]
         ys = np.flatnonzero(part.any(axis=1))
         part = part[ys[0]:ys[-1]+1]
-        if not 3 <= part.shape[1] <= 11 or not 9 <= part.shape[0] <= 15:
-            raise RuntimeError('ticket_count_unreadable')
+        if not 3 <= part.shape[1] <= 12 or not 8 <= part.shape[0] <= 16:
+            return None
         glyphs.append(cv2.resize(part,(12,16),interpolation=cv2.INTER_NEAREST)>0)
-    if not 1 <= len(glyphs) <= 4:
+    return glyphs if 1 <= len(glyphs) <= 5 else None
+
+
+def ticket_glyphs(image):
+    x,y,w,h = TICKET_BOX
+    patch = image[y:y+h,x:x+w]
+    if patch.shape[:2] != (h,w):
         raise RuntimeError('ticket_count_unreadable')
-    return glyphs
+    gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY) if patch.ndim == 3 else patch
+    peak = int(gray.max())
+    if peak < 165:
+        raise RuntimeError('ticket_count_unreadable')
+    for threshold in (190, max(175, int(peak * .83)), max(150, int(peak * .78)), max(140, int(peak * .72)), max(132, int(peak * .66))):
+        glyphs = _extract_ticket_glyphs(gray, threshold)
+        if glyphs is not None:
+            return glyphs
+    raise RuntimeError('ticket_count_unreadable')
 
 
 def positive_ticket_balance(digits):
@@ -41,7 +58,7 @@ def positive_ticket_balance(digits):
     Unknown trailing glyphs never become a fabricated exact count. Geometry and
     glyph dimensions are still checked by ticket_glyphs before this function.
     """
-    if not 1 <= len(digits) <= 4 or digits[0] is None:
+    if not 1 <= len(digits) <= 5 or digits[0] is None:
         raise RuntimeError('ticket_count_unreadable')
     if digits[0] == 0:
         if len(digits) == 1:
@@ -64,6 +81,18 @@ def runtime_profile(profile, use_skip_tickets=True):
     # Identify the page independently of settings/buttons that we can repair.
     profile['states']['BattleAuto']['anchors'] = [a for a in profile['states']['BattleAuto']['anchors'] if a['template'] != 'BattleAuto-2.png']
     profile['states']['DeckSelect']['anchors'] = [a for a in profile['states']['DeckSelect']['anchors'] if a['template'] != 'DeckSelect-0.png']
+    # Rest recovery counts ("1 회복") and coin amounts ("300 획득") can vary by
+    # theme/difficulty; keep stable text anchors without hardcoded numbers.
+    for rest_state, drop in (('RestChoices', 'RestChoices-2.png'), ('RestElderSelected', 'RestElderSelected-2.png')):
+        if rest_state in profile['states']:
+            kept = [a for a in profile['states'][rest_state]['anchors'] if a['template'] != drop]
+            if kept:
+                profile['states'][rest_state]['anchors'] = kept
+    for coin_state in ('RestCoins', 'RestCoinsBottom', 'RestCoinsSelected', 'RestCoinsBottomSelected'):
+        if coin_state in profile['states']:
+            for a in profile['states'][coin_state]['anchors']:
+                if a['template'].endswith('-0.png') and a['box'][2] >= 250:
+                    a['crop_width'] = 185
     return profile
 
 
@@ -77,14 +106,42 @@ class ScreenChecks:
         if any(not self.spec.get('screen_checks',{}).get(s) for s in ('DeckSelect','BattleAuto')):
             raise RuntimeError('setup_templates_incomplete')
 
-    def ticket_balance(self, image):
+    def _score_glyphs(self, glyphs, max_err=.10, min_gap=.035):
         digits = []
-        for glyph in ticket_glyphs(image):
+        for glyph in glyphs:
             scores = sorted((min(float(np.mean(glyph != np.array(sample,dtype=bool)))
                                  for sample in samples), digit)
                             for digit,samples in self.spec['ticket_digits'].items())
-            digits.append(int(scores[0][1]) if scores[0][0] <= .10 and scores[1][0]-scores[0][0] >= .035 else None)
+            digits.append(int(scores[0][1]) if scores[0][0] <= max_err and scores[1][0]-scores[0][0] >= min_gap else None)
         return positive_ticket_balance(digits)
+
+    def ticket_balance(self, image):
+        x,y,w,h = TICKET_BOX
+        patch = image[y:y+h,x:x+w]
+        if patch.shape[:2] != (h,w):
+            raise RuntimeError('ticket_count_unreadable')
+        gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY) if patch.ndim == 3 else patch
+        peak = int(gray.max())
+        if peak < 165:
+            raise RuntimeError('ticket_count_unreadable')
+        last_error = None
+        for threshold, max_err, min_gap in (
+            (190, .10, .035),
+            (max(175, int(peak * .83)), .14, .035),
+            (max(150, int(peak * .78)), .14, .030),
+            (max(140, int(peak * .72)), .15, .030),
+            (max(132, int(peak * .66)), .15, .025),
+        ):
+            glyphs = _extract_ticket_glyphs(gray, threshold)
+            if glyphs is None:
+                continue
+            try:
+                return self._score_glyphs(glyphs, max_err=max_err, min_gap=min_gap)
+            except RuntimeError as exc:
+                if str(exc).startswith('tickets_exhausted'):
+                    raise
+                last_error = exc
+        raise last_error or RuntimeError('ticket_count_unreadable')
 
     def tickets(self, image):
         balance = self.ticket_balance(image)
@@ -93,7 +150,7 @@ class ScreenChecks:
         return balance['tickets']
 
     def battle_adjustment(self,image):
-        image=cv2.resize(image,tuple(REFERENCE),interpolation=cv2.INTER_AREA)
+        image=_resize_to_reference(image,REFERENCE)
         for spec in self.spec['screen_checks']['BattleAuto']:
             x,y,w,h=spec['box']
             ref=read_image(self.root/'fixtures-private/image'/spec['template'])
@@ -104,7 +161,7 @@ class ScreenChecks:
         return None
 
     def check(self, state, image):
-        image = cv2.resize(image, tuple(REFERENCE), interpolation=cv2.INTER_AREA)
+        image = _resize_to_reference(image, REFERENCE)
         if state == 'NormalBattleDetail':
             if not self.use_skip_tickets:
                 return {'skip_tickets': 'disabled', 'battle': 'normal_ui'}

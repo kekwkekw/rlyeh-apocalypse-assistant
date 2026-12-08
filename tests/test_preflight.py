@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
-from rlyeh_assistant.preflight import startup_checks, positive_ticket_balance
+from rlyeh_assistant.preflight import startup_checks, positive_ticket_balance, ticket_glyphs, runtime_profile, TICKET_BOX
 from rlyeh_assistant.fast_runtime import FastRunner,run_batch
 from rlyeh_assistant.recognizer import Recognition
 from rlyeh_assistant.gui_process import Worker
@@ -68,11 +68,40 @@ class ResourceGateTests(unittest.TestCase):
         self.assertEqual(positive_ticket_balance([2,None,None,9]),
                          {'tickets_at_least':2000,'tickets_exact':False})
         self.assertEqual(positive_ticket_balance([1]),{'tickets':1,'tickets_exact':True})
-        for digits in ([],[None],[None,9],[0,None],[0,1]):
+        self.assertEqual(positive_ticket_balance([1,2,3,4,5]),{'tickets':12345,'tickets_exact':True})
+        self.assertEqual(positive_ticket_balance([1,None,None,None,0]),
+                         {'tickets_at_least':10000,'tickets_exact':False})
+        for digits in ([],[None],[None,9],[0,None],[0,1],[1,2,3,4,5,6]):
             with self.assertRaisesRegex(RuntimeError,'ticket_count_unreadable'):
                 positive_ticket_balance(digits)
         with self.assertRaisesRegex(RuntimeError,'tickets_exhausted'):
             positive_ticket_balance([0])
+
+    def test_ticket_glyphs_rejects_dimmed_patch(self):
+        im = np.zeros((670, 1281, 3), np.uint8)
+        x, y, w, h = TICKET_BOX
+        im[y+4:y+16, x+10:x+18] = 120  # dimmed below peak 165 guard
+        with self.assertRaisesRegex(RuntimeError, 'ticket_count_unreadable'):
+            ticket_glyphs(im)
+
+    def test_runtime_profile_removes_hardcoded_rest_numbers(self):
+        sample = {
+            'states': {
+                'NormalBattleDetail': {'anchors': [
+                    {'template': 'NormalBattleDetail-0.png', 'box': [0, 0, 10, 10]},
+                    {'template': 'NormalBattleDetail-3.png', 'box': [0, 0, 10, 10]},
+                ]},
+                'BattleAuto': {'anchors': [{'template': 'BattleAuto-0.png', 'box': [0, 0, 10, 10]}, {'template': 'BattleAuto-2.png', 'box': [0, 0, 10, 10]}]},
+                'DeckSelect': {'anchors': [{'template': 'DeckSelect-0.png', 'box': [0, 0, 10, 10]}, {'template': 'DeckSelect-1.png', 'box': [0, 0, 10, 10]}]},
+                'RestChoices': {'anchors': [{'template': 'RestChoices-0.png', 'box': [0, 0, 10, 10]}, {'template': 'RestChoices-2.png', 'box': [0, 0, 10, 10]}]},
+                'RestElderSelected': {'anchors': [{'template': 'RestElderSelected-0.png', 'box': [0, 0, 10, 10]}, {'template': 'RestElderSelected-2.png', 'box': [0, 0, 10, 10]}]},
+                'RestCoins': {'anchors': [{'template': 'RestCoins-0.png', 'box': [342, 419, 286, 32]}]},
+            }
+        }
+        updated = runtime_profile(sample)
+        self.assertEqual([a['template'] for a in updated['states']['RestChoices']['anchors']], ['RestChoices-0.png'])
+        self.assertEqual([a['template'] for a in updated['states']['RestElderSelected']['anchors']], ['RestElderSelected-0.png'])
+        self.assertEqual(updated['states']['RestCoins']['anchors'][0].get('crop_width'), 185)
 
     def test_zero_or_unknown_tickets_cancel_before_pending_and_entire_batch(self):
         for reason in ('tickets_exhausted','ticket_count_unreadable','setup_not_reviewed'):

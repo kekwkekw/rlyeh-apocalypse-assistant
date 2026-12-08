@@ -39,6 +39,7 @@ class FastRunner:
         self.battle_settings_ready=False
         self.retry_navigation=False
         self.theme_select_retries=0
+        self.event_retries=0
 
     def clear_pending(self):
         try:
@@ -106,6 +107,7 @@ class FastRunner:
             self.battle_adjustments={}
             self.battle_settings_ready=False
             self.theme_select_retries=0
+            self.event_retries=0
             self.log('RESUMED',state=state)
             return state,image
 
@@ -218,7 +220,13 @@ class FastRunner:
             # Reobserve for the existing bounded interval; never click this frame.
             self.log('BATTLE_TRANSITION_WAIT', observed=observed)
             raise Reobserve('battle_result_transition')
+        if state in ('EventChoices', 'EventChoiceSelected') and observed == 'UNKNOWN' and self.event_retries < 3:
+            self.event_retries += 1
+            self.log('EVENT_TRANSITION_WAIT', state=state, observed=observed, attempt=self.event_retries)
+            raise Reobserve('event_transition')
         if observed in ('UNKNOWN','BLOCKED') or (observed != state and observed not in self.profile.get('states',{})):
+            if state in ('EventChoices', 'EventChoiceSelected'):
+                self.event_retries = 0
             raise RuntimeError(f'pre_click_state_changed:{state}->{observed}')
         if observed != state:
             raise Reobserve(f'pre_click_state_changed:{state}->{observed}')
@@ -242,19 +250,31 @@ class FastRunner:
                 self.log('screen_check', state=state, **details)
         if state != 'ThemeSelect':
             self.theme_select_retries = 0
+        if state not in ('EventChoices', 'EventChoiceSelected'):
+            self.event_retries = 0
+        ref = tuple(self.profile['reference_size'])
+        interp = cv2.INTER_CUBIC if image.shape[1] < ref[0] else cv2.INTER_AREA
         try:
-            action = self.policy.choose(state, cv2.resize(image, tuple(self.profile['reference_size'])))
+            action = self.policy.choose(state, cv2.resize(image, ref, interpolation=interp))
         except RuntimeError as exc:
             reason = str(exc)
             if state == 'ThemeSelect' and reason in ('selected_theme_not_visible', 'selected_theme_ambiguous') and self.theme_select_retries < 3:
                 self.theme_select_retries += 1
                 self.log('THEME_SELECT_WAIT', reason=reason, attempt=self.theme_select_retries)
                 raise Reobserve(reason) from None
+            if state in ('EventChoices', 'EventChoiceSelected') and reason in ('event_selection_not_confirmed', 'event_choices_unrecognized') and self.event_retries < 3:
+                self.event_retries += 1
+                self.log('EVENT_CHOICE_WAIT', state=state, reason=reason, attempt=self.event_retries)
+                raise Reobserve(reason) from None
             if state == 'ThemeSelect':
                 self.theme_select_retries = 0
+            if state in ('EventChoices', 'EventChoiceSelected'):
+                self.event_retries = 0
             raise
         if state == 'ThemeSelect':
             self.theme_select_retries = 0
+        if state in ('EventChoices', 'EventChoiceSelected'):
+            self.event_retries = 0
         return action, image
 
     def run_once(self, run_id, *, max_actions=None, require_fresh=False):
@@ -262,6 +282,7 @@ class FastRunner:
             self.controls_enabled = True
             self.shop_waited = False
             self.theme_select_retries = 0
+            self.event_retries = 0
             state, image = self.stable(time.monotonic() + 15)
             self.clear_pending()
             saw_result = state == 'RunResult'

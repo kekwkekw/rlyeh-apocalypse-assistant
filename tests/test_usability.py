@@ -113,8 +113,17 @@ class UsabilityTests(unittest.TestCase):
         message=status_text({'event':'PREFLIGHT','passed':True,'preparation_required':True})
         self.assertIn('시작 가능',message);self.assertNotIn('불가',message)
     def test_internal_reason_has_user_action(self):
-        for name in ('window_changed:client','event_cost_currency_unrecognized','no_progress'):
-            self.assertNotEqual(reason_text(name),name)
+        self.assertIn('날짜', reason_text('no_fast_action:DateChanged'))
+        for name in (
+            'window_changed:client', 'event_cost_currency_unrecognized', 'no_progress',
+            'no_fast_action:DateChanged', 'unrecognized_route_node', 'ambiguous_available_cells',
+            'unrecognized_map_side_panel', 'event_choices_unrecognized', 'event_selection_not_confirmed',
+            'unrecognized_event_choices', 'unrecognized_exceed_effect', 'resume_state_unrecognized',
+            'unsupported_aspect_ratio', 'recognition_timeout', 'empty_capture',
+        ):
+            text = reason_text(name)
+            self.assertNotEqual(text, name)
+            self.assertNotIn('상세 원인: ' + name, text)
     def test_navigation_retry_is_one_shot_and_cost_actions_never_retry(self):
         from rlyeh_assistant.policy import Action
         im=np.zeros((670,1281,3),np.uint8)

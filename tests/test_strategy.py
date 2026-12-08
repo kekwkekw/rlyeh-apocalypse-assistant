@@ -74,6 +74,8 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(strategy.exceed_point(self.image),(640,380))
         self.image[290:314,828:852] = 0
         self.assertEqual(strategy.exceed_point(self.image),(640,380))
+        # When all three Exceed cards are unreviewed, fall back to the center card.
+        self.assertEqual(strategy.exceed_point(np.zeros_like(self.image)),(640,380))
 
     def _make_theme_corners(self):
         left = np.full((26,24,3), 20, np.uint8)
@@ -128,6 +130,47 @@ class StrategyTests(unittest.TestCase):
         flat = np.full((670,1281,3), 20, np.uint8)
         with self.assertRaisesRegex(RuntimeError, 'selected_theme_not_visible'):
             strategy.selected_theme_point(flat)
+
+    def test_starter_point_ignores_level_suffix_and_falls_back_to_blessing_slot(self):
+        rng = np.random.default_rng(7)
+        tpl = np.full((27, 137, 3), 25, np.uint8)
+        tpl[4:23, 6:82] = rng.integers(140, 250, (19, 76, 3), dtype=np.uint8)
+        tpl[4:23, 98:132] = 230  # simulated "Lv.1"
+        cv2.imwrite(str(self.root / 'fixtures-private/image/starter-attack.png'), tpl)
+        canvas = np.full((670, 1281, 3), 25, np.uint8)
+        canvas[430:457, 800:937] = tpl
+        canvas[430:457, 895:937] = (40, 40, 180)  # simulated "Lv.5" change
+        self.assertEqual(Strategy(self.root, blessing='left').starter_point(canvas), (800 + 137 // 2, 340))
+        # Dimmed or absent starter falls back to the configured blessing slot.
+        dimmed = (canvas * 0.45).astype(np.uint8)
+        self.assertEqual(Strategy(self.root, blessing='middle').starter_point(dimmed), (640, 340))
+        self.assertEqual(Strategy(self.root, blessing='right').starter_point(np.zeros_like(canvas)), (869, 340))
+
+    def test_route_point_accepts_scaled_blurred_icon(self):
+        # Smooth geometric icon (realistic stroke width) stays above 0.82 after 0.75x round-trip.
+        icon = np.full((24, 24, 3), 30, np.uint8)
+        cv2.circle(icon, (12, 12), 8, (220, 220, 220), 3)
+        cv2.line(icon, (6, 18), (18, 6), (220, 220, 220), 3)
+        cv2.imwrite(str(self.root / 'fixtures-private/image/normal.png'), icon)
+        canvas = np.full((670, 1281, 3), 30, np.uint8)
+        canvas[188:212, 288:312] = icon
+        small = cv2.resize(canvas, (round(1281 * 0.75), round(670 * 0.75)), interpolation=cv2.INTER_AREA)
+        restored = cv2.resize(small, (1281, 670), interpolation=cv2.INTER_CUBIC)
+        self.assertEqual(Strategy(self.root).route_point(restored, [(300, 200)]), (300, 200))
+
+    def test_policy_transitions_include_observed_direct_targets(self):
+        policy = FastPolicy(strategy=Strategy(self.root), use_skip_tickets=True)
+        nbd = policy.choose('NormalBattleDetail', self.image)
+        for target in ('PostBattleRelic', 'RouteMap', 'StageIntro'):
+            self.assertIn(target, nbd.targets)
+        relic = policy.choose('RelicReward', self.image)
+        for target in ('BlessingUpgradeResult', 'RelicAcquired', 'RunResult'):
+            self.assertIn(target, relic.targets)
+        victory = policy.choose('BattleVictory', self.image)
+        for target in ('ChallengeLevelUp', 'ExceedRewardNotice'):
+            self.assertIn(target, victory.targets)
+        event = policy.choose('EventDetail', self.image)
+        self.assertIn('BattleAuto', event.targets)
 
 
 if __name__ == '__main__':

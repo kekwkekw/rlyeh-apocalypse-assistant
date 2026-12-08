@@ -62,9 +62,12 @@ class EventLayout:
                 return None  # Rest remains a separate user-requested policy.
         for (x,y,w,h), template in self.anchors:
             patch = image[y:y+h,x:x+w]
-            if cv2.absdiff(patch,template).mean() > 12:
+            a = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY) if patch.ndim == 3 else patch
+            b = cv2.cvtColor(template, cv2.COLOR_BGR2GRAY) if template.ndim == 3 else template
+            bright = b > 170
+            if bright.any() and float(a[bright].mean()) < float(b[bright].mean()) * .65:
                 return None
-            if cv2.matchTemplate(patch,template,cv2.TM_CCOEFF_NORMED)[0,0] < .94:
+            if not (cv2.matchTemplate(a,b,cv2.TM_CCOEFF_NORMED)[0,0] >= .84):
                 return None
         choices = rows(image)
         if not 1 <= len(choices) <= 3:

@@ -74,12 +74,12 @@ class FastPolicy:
         if state == 'NormalBattleDetail':
             if not self.use_skip_tickets:
                 return Action((1008,567),('BattleAuto',),45)
-            return Action((1180,552),('RelicReward','LootReward'))
+            return Action((1180,552),('RelicReward','PostBattleRelic','LootReward','RouteMap','StageIntro'))
         if state == 'LootReward':
             return Action((640,520),('RelicReward','PostBattleRelic','RunResult')+navigation)
         if state in ('RelicReward','PostBattleRelic'):
             position = self.strategy.blessing if self.strategy else 'left'
-            return Action(({'left':410,'middle':640,'right':870}[position],335),navigation+('ExceedRewardNotice',),45)
+            return Action(({'left':410,'middle':640,'right':870}[position],335),navigation+('ExceedRewardNotice','BlessingUpgradeResult','RelicAcquired','RunResult'),45)
         if state == 'ExceedRewardNotice':
             return Action((1152,553),('ExceedEnhancement',),30)
         if state == 'ExceedEnhancement':
@@ -87,7 +87,7 @@ class FastPolicy:
                 raise RuntimeError('exceed_strategy_required')
             return Action(self.strategy.exceed_point(image),navigation,30)
         event_targets = ('EventChoices','EventChoiceSelected','EventNext','RelicAcquired',
-                         'BlessingUpgradeResult','LootReward','RelicReward') + navigation
+                         'BlessingUpgradeResult','LootReward','RelicReward','BattleAuto') + navigation
         if state == 'EventDetail':
             return Action((1179,554),event_targets,30)
         if state == 'EventChoices':
@@ -146,7 +146,7 @@ class FastPolicy:
         if state == 'BattleDefeat':
             raise RuntimeError('battle_defeat')
         if state == 'BattleVictory':
-            return Action((1038,591),('LootReward','RelicReward','PostBattleRelic','RunResult')+navigation,45)
+            return Action((1038,591),('LootReward','RelicReward','PostBattleRelic','RunResult','ChallengeLevelUp','ExceedRewardNotice')+navigation,45)
         if state == 'RunResult':
             return Action((998,591),('ThemeTop','ThemeSelect','ChallengeLevelUp'),45)
         if state == 'ChallengeLevelUp':

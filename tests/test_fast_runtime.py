@@ -123,6 +123,31 @@ class PreClickTests(unittest.TestCase):
         self.assertEqual(self.runner.theme_select_retries, 0)
         self.ctrl.click.assert_not_called()
 
+    def test_event_transient_unknown_and_unconfirmed_reobserve_then_recover(self):
+        from rlyeh_assistant.fast_runtime import Reobserve
+        # Transient UNKNOWN during EventChoices reobserves without clicking.
+        self.recog.recognize.return_value = Recognition('UNKNOWN', {})
+        with self.assertRaises(Reobserve):
+            self.runner.prepare_action('EventChoices')
+        self.assertEqual(self.runner.event_retries, 1)
+        self.ctrl.click.assert_not_called()
+        # BLOCKED during EventChoices cancels immediately without retrying.
+        self.recog.recognize.return_value = Recognition('BLOCKED', {})
+        with self.assertRaisesRegex(RuntimeError, 'pre_click_state_changed:EventChoices->BLOCKED'):
+            self.runner.prepare_action('EventChoices')
+        self.assertEqual(self.runner.event_retries, 0)
+        self.ctrl.click.assert_not_called()
+        # Unconfirmed event selection reobserves up to 3 times, then stops on 4th failure.
+        self.recog.recognize.return_value = Recognition('EventChoiceSelected', {})
+        self.runner.policy.choose = Mock(side_effect=RuntimeError('event_selection_not_confirmed'))
+        for _ in range(3):
+            with self.assertRaises(Reobserve):
+                self.runner.prepare_action('EventChoiceSelected')
+        with self.assertRaisesRegex(RuntimeError, 'event_selection_not_confirmed'):
+            self.runner.prepare_action('EventChoiceSelected')
+        self.assertEqual(self.runner.event_retries, 0)
+        self.ctrl.click.assert_not_called()
+
     def test_map_hud_waits_for_node_positions_to_settle(self):
         import time
         self.runner.policy.strategy = Mock()

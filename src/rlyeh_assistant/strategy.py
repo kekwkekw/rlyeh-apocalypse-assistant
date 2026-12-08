@@ -37,12 +37,23 @@ class Strategy:
                                                   for s in (.98,1.0,1.02))
 
     def starter_point(self, image):
-        template = read_image(self.images / 'starter-attack.png')
+        template = read_image(self.images / 'starter-attack.png', cv2.IMREAD_GRAYSCALE)
+        if template is None:
+            raise RuntimeError('missing_strategy_template')
+        # Match only the left "공격 강화" wording so Lv.1..Lv.5 upgrades remain valid.
+        prefix = template[:, :88] if template.shape[1] >= 120 else template
         roi = image[400:490]
-        score, point = self._match(roi, template)
-        if score < .94:
-            raise RuntimeError('starter_attack_unrecognized')
-        return point[0] + template.shape[1]//2, 340
+        roi_gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY) if roi.ndim == 3 else roi
+        score, point = self._match(roi_gray, prefix)
+        if score >= .86:
+            x, y = point
+            patch = roi_gray[y:y+prefix.shape[0], x:x+prefix.shape[1]]
+            bright = prefix > 170
+            if not bright.any() or float(patch[bright].mean()) >= float(prefix[bright].mean()) * .65:
+                return x + template.shape[1]//2, 340
+        # If the attack starter is absent on a future theme, fall back to the
+        # user's configured blessing card slot rather than halting on a mandatory choice.
+        return {'left': 411, 'middle': 640, 'right': 869}[self.blessing], 340
 
     @staticmethod
     def _match(image, template, mask=None):
@@ -112,7 +123,7 @@ class Strategy:
             for kind, templates in self.route_templates.items():
                 for template in templates:
                     score = cv2.minMaxLoc(cv2.matchTemplate(gray, template, cv2.TM_CCOEFF_NORMED))[1]
-                    if score >= .88:
+                    if score >= .82:
                         hits.append(kind)
                         break
             kinds = set(hits)
@@ -127,7 +138,7 @@ class Strategy:
         return x, y
 
     def exceed_point(self, image):
-        """Only reviewed effects; prefer no damage-output penalty for Fast."""
+        """Prefer reviewed effects with no damage-output penalty; fall back to center card."""
         choices = []
         for x in (208, 508, 808):
             crop = image[280:365, x:x+265]
@@ -143,6 +154,6 @@ class Strategy:
             rank, name = hits[0]
             choices.append((rank, x+132, name))
         if not choices:
-            raise RuntimeError('unrecognized_exceed_effect')
+            return 640, 380
         _, x, _ = min(choices)
         return x, 380

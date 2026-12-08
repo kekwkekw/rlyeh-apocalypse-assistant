@@ -171,11 +171,23 @@ def reason_text(reason):
         'event_cost_currency_unrecognized':'선택지의 비용 통화를 확인하지 못했습니다. 직접 처리한 뒤 재개하세요.',
         'depart_unavailable':'출격 버튼이 비활성입니다. 게임에서 편성을 확인한 뒤 재개하세요.',
         'battle_setting_unconfirmed':'자동 전투/배속 적용을 확인하지 못했습니다. 게임에서 설정한 뒤 재개하세요.',
+        'no_fast_action:DateChanged':'날짜가 변경되어 멈췄습니다. 게임에서 날짜 변경 안내를 확인한 뒤 아포칼립스 화면에서 재개하세요.',
         'no_fast_action':'아포칼립스 시작·지도·전투·보상 화면으로 이동한 뒤 재개하세요.',
         'startup_screen_unrecognized':'아포칼립스 시작·지도·전투·보상 화면으로 이동한 뒤 재개하세요.',
         'no_progress':'화면의 진행이 확인되지 않습니다. 게임 상태를 확인한 뒤 재개하세요.',
         'window_lost':'게임 창이 닫혔습니다. 다시 실행한 뒤 시작을 누르세요.',
         'user_data_unwritable':'기록/설정을 저장할 사용자 폴더를 사용할 수 없습니다.',
+        'unrecognized_route_node':'다음 경로 아이콘을 확인하지 못했습니다. 지도 화면을 확인한 뒤 재개하세요.',
+        'ambiguous_available_cells':'이동 가능한 경로 칸을 특정하지 못했습니다. 지도 화면을 확인한 뒤 재개하세요.',
+        'unrecognized_map_side_panel':'알 수 없는 오른쪽 안내 패널이 열려 있어 멈췄습니다. 화면을 확인한 뒤 재개하세요.',
+        'event_choices_unrecognized':'이벤트 선택지를 확인하지 못했습니다. 직접 선택한 뒤 재개하세요.',
+        'event_selection_not_confirmed':'선택된 이벤트 항목을 확인하지 못했습니다. 화면을 확인한 뒤 재개하세요.',
+        'unrecognized_event_choices':'새로운 형식의 이벤트 선택지가 있어 멈췄습니다. 직접 선택한 뒤 재개하세요.',
+        'unrecognized_exceed_effect':'익시드 강화 선택지를 확인하지 못했습니다. 직접 선택한 뒤 재개하세요.',
+        'resume_state_unrecognized':'현재 화면을 인식하지 못해 재개할 수 없습니다. 아포칼립스 화면을 확인한 뒤 다시 재개하세요.',
+        'unsupported_aspect_ratio':'게임 창 비율이 지원 범위를 벗어났습니다. 창 모드 크기를 확인한 뒤 다시 시작하세요.',
+        'recognition_timeout':'화면 인식 응답이 지연되어 멈췄습니다. 게임 상태를 확인한 뒤 재개하세요.',
+        'empty_capture':'게임 화면을 비어 있는 상태로 받았습니다. 게임 창이 정상 표시되는지 확인한 뒤 재개하세요.',
     })
     messages['battle_defeat']='전투 패배 · 완료 횟수에 포함하지 않고 종료했습니다.'
     return next((text for prefix,text in messages.items() if reason.startswith(prefix)),'진행 조건을 확인하지 못했습니다. 현재 화면을 확인한 뒤 재개하세요. 상세 원인: '+reason)

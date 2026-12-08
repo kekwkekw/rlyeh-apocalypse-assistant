@@ -53,7 +53,9 @@ class Recognizer:
         if [image.shape[1], image.shape[0]] != client:
             raise RuntimeError("capture_not_client_sized")
         point_to_client((0, 0), reference, client)
-        img = cv2.resize(image, tuple(reference), interpolation=cv2.INTER_AREA)
+        scaled = client[0] < reference[0]
+        interp = cv2.INTER_CUBIC if scaled else cv2.INTER_AREA
+        img = cv2.resize(image, tuple(reference), interpolation=interp)
         matches, all_scores = [], {}
         for name, spec in self.profile["states"].items():
             matched = True
@@ -66,7 +68,8 @@ class Recognizer:
                     sx,sy,sw,sh = anchor['roi']
                     search = img[sy:sy+sh,sx:sx+sw]
                     _,score,_,location = cv2.minMaxLoc(cv2.matchTemplate(search,reference_image,cv2.TM_CCOEFF_NORMED))
-                    if score < anchor.get('threshold',.94):
+                    min_score = max(.84, anchor.get('threshold',.94) - (.06 if scaled else 0.0))
+                    if not (score >= min_score):
                         matched = False
                         scores.append(score)
                         break
@@ -74,14 +77,19 @@ class Recognizer:
                     patch = search[py:py+h,px:px+w]
                 if patch.shape != reference_image.shape:
                     raise RuntimeError('invalid_private_anchor')
+                crop_width = anchor.get('crop_width')
+                if crop_width is not None:
+                    patch = patch[:, :crop_width]
+                    reference_image = reference_image[:, :crop_width]
+                mae_limit = anchor.get('max_mae', 12.0) + (7.0 if scaled else 0.0)
                 mae = float(cv2.absdiff(patch, reference_image).mean())
-                if not anchor.get('grayscale') and mae > anchor.get('max_mae', 12.0):
+                if not anchor.get('grayscale') and mae > mae_limit:
                     matched = False
                     scores.append(None)
                     break
-                if anchor.get('grayscale'):
+                if anchor.get('grayscale') or crop_width is not None or scaled:
                     # JPEG/desktop scaling changes thin antialiased edges. Match the
-                    # title luminance and keep the modal brightness rejection.
+                    # luminance and keep the modal brightness rejection.
                     bright = reference_image.max(axis=2) > 190
                     if bright.any() and float(patch[bright].mean()) < float(reference_image[bright].mean()) * .65:
                         matched = False
@@ -90,7 +98,9 @@ class Recognizer:
                     b = cv2.cvtColor(reference_image, cv2.COLOR_BGR2GRAY)
                     score = float(cv2.matchTemplate(a,b,cv2.TM_CCOEFF_NORMED)[0,0])
                     scores.append(score)
-                    if score < anchor.get('threshold',.75):
+                    base_thr = anchor.get('threshold', .75 if anchor.get('grayscale') else .94)
+                    min_score = max(.80, base_thr - .12) if (scaled and not anchor.get('grayscale')) else base_thr
+                    if not (score >= min_score):
                         matched = False
                         break
                     continue
