@@ -13,11 +13,11 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.1.3'
+VERSION = '0.1.4'
 PACKAGES = ('maa','MaaAgentBinary','numpy','numpy.libs','cv2','strenum')
 DISTRIBUTIONS = {'maafw':'5.16.0','MaaAgentBinary':'1.0.1','numpy':'2.5.4',
                  'opencv-python':'5.0.0.93','StrEnum':'0.5.0'}
-DOCS = ('USER_GUIDE.md','LICENSE_NOTICE.md','SOURCE_BUILD.md','VALIDATION.md','RELEASE_V0_1_0.md','RELEASE_V0_1_1.md','RELEASE_V0_1_2.md','RELEASE_V0_1_3.md','GUI_DESIGN.md','gui-preview.html')
+DOCS = ('USER_GUIDE.md','LICENSE_NOTICE.md','SOURCE_BUILD.md','VALIDATION.md','RELEASE_V0_1_0.md','RELEASE_V0_1_1.md','RELEASE_V0_1_2.md','RELEASE_V0_1_3.md','RELEASE_V0_1_4.md','GUI_DESIGN.md','gui-preview.html')
 
 
 def sha(path):
