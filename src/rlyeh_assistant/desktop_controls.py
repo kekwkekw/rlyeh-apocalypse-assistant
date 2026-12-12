@@ -17,7 +17,8 @@ class Hotkey:
         self.user.UnregisterHotKey.argtypes = [w.HWND, c.c_int]
         self.user.GetMessageW.argtypes = [c.POINTER(w.MSG), w.HWND, w.UINT, w.UINT]
         self.user.PostThreadMessageW.argtypes = [w.DWORD, w.UINT, w.WPARAM, w.LPARAM]
-        keys = HOTKEYS[label]
+        # Fixed stop is deliberately absent from the configurable pause list.
+        keys = (0, 0x77) if label == 'F8' else HOTKEYS[label]
         if keys is None:
             return
         def run():

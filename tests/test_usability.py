@@ -94,7 +94,12 @@ class UsabilityTests(unittest.TestCase):
         recog=Mock();recog.recognize.return_value=Recognition('BattleAuto',{})
         checks=Mock();checks.battle_adjustment.return_value=('auto',(1151,32))
         runner=FastRunner(ROOT,ctrl,recog,Mock(),{'reference_size':[1281,670]},Mock(),screen_checks=checks)
-        self.assertEqual(runner.prepare_action('BattleAuto')[0].point,(1151,32));runner.prepare_action('BattleAuto')
+        ctrl.click.return_value = {}
+        for _ in range(3):
+            self.assertEqual(runner.prepare_action('BattleAuto')[0].point, (1151,32))
+        self.assertFalse(runner.battle_adjustments)
+        for _ in range(2):
+            runner.deliver('BattleAuto', runner.prepare_action('BattleAuto')[0])
         with self.assertRaisesRegex(RuntimeError,'battle_setting_unconfirmed'):runner.prepare_action('BattleAuto')
     def test_confirmed_battle_setup_is_not_toggled_by_end_animation(self):
         im=np.zeros((670,1281,3),np.uint8);ctrl=Mock(window={'client':[1281,670]});ctrl.screenshot.return_value=im
@@ -105,13 +110,13 @@ class UsabilityTests(unittest.TestCase):
         self.assertIsNone(runner.prepare_action('BattleAuto')[0].point)
         checks.battle_adjustment.assert_called_once()
     def test_new_profile_removes_setting_dependency_but_preserves_result_rules(self):
-        original=json.loads((ROOT/'fixtures-private/profile.json').read_text());new=runtime_profile(original)
+        original=json.loads((ROOT/'resources/profile.json').read_text());new=runtime_profile(original)
         self.assertEqual(len(new['states']['BattleAuto']['anchors']),2)
         self.assertEqual(len(new['states']['DeckSelect']['anchors']),2)
         self.assertEqual(new['states']['BattleVictoryKo'],original['states']['BattleVictoryKo'])
     def test_preflight_preparation_is_not_start_failure(self):
-        message=status_text({'event':'PREFLIGHT','passed':True,'preparation_required':True})
-        self.assertIn('시작 가능',message);self.assertNotIn('불가',message)
+        message=status_text({'event':'PREFLIGHT','passed':None,'preparation_required':True})
+        self.assertIn('검사 보류',message);self.assertNotIn('불가',message)
     def test_internal_reason_has_user_action(self):
         self.assertIn('날짜', reason_text('no_fast_action:DateChanged'))
         for name in (

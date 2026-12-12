@@ -1,11 +1,8 @@
-"""Maa templates and color guards over normalized client pixels; no OCR."""
+"""OpenCV templates and color guards over normalized client pixels; no OCR."""
 from dataclasses import dataclass
 import cv2
 import numpy as np
-import time
-from maa.pipeline import JTemplateMatch, JRecognitionType
-from maa.resource import Resource
-from maa.tasker import Tasker
+from .vision import normalize, unhover, label_matches, control_visible
 from .events import EventLayout
 from .image_io import read_image
 
@@ -40,12 +37,20 @@ class Recognizer:
                     if template is None:
                         raise RuntimeError('invalid_private_anchor:' + filename)
                     self.templates[filename] = template
-        self.resource = Resource()
-        self.resource.use_cpu()
-        guard.wait(self.resource.post_bundle(root / "fixtures-private"))
-        self.tasker = Tasker()
-        if not self.tasker.bind(self.resource, controller.native):
-            raise RuntimeError("tasker_bind_failed")
+
+    def _resolve_variants(self, matches, scores):
+        # Only the first (distinctive) label differs for these two families.
+        # Do not score unrelated states against one another.
+        for left, right in ((('ThemeTop', 'ThemeTopHover'), ('ThemeTopResume',)),
+                            (('ExceedDetail',), ('BossBattleCommon', 'BossDetail', 'FinalBossDetail'))):
+            a, b = ([s for s in family if s in matches] for family in (left, right))
+            if not a or not b:
+                continue
+            first, second = (max(scores[s][0] for s in group) for group in (a, b))
+            if max(first, second) >= .92 and abs(first - second) >= .04:
+                remove = b if first > second else a
+                matches = [s for s in matches if s not in remove]
+        return matches
 
     def recognize(self, image, client):
         reference = self.profile["reference_size"]
@@ -53,9 +58,8 @@ class Recognizer:
         if [image.shape[1], image.shape[0]] != client:
             raise RuntimeError("capture_not_client_sized")
         point_to_client((0, 0), reference, client)
-        scaled = client[0] < reference[0]
-        interp = cv2.INTER_CUBIC if scaled else cv2.INTER_AREA
-        img = cv2.resize(image, tuple(reference), interpolation=interp)
+        scaled = tuple(client) != tuple(reference)
+        img = normalize(image, reference)
         matches, all_scores = [], {}
         for name, spec in self.profile["states"].items():
             matched = True
@@ -64,6 +68,12 @@ class Recognizer:
                 x, y, w, h = anchor['box']
                 reference_image = self.templates[anchor['template']]
                 patch = img[y:y+h, x:x+w]
+                if anchor.get('control'):
+                    matched = control_visible(img, anchor, reference_image)
+                    scores.append(float(matched))
+                    if not matched:
+                        break
+                    continue
                 if anchor.get('search'):
                     sx,sy,sw,sh = anchor['roi']
                     search = img[sy:sy+sh,sx:sx+sw]
@@ -75,56 +85,46 @@ class Recognizer:
                         break
                     px,py = location
                     patch = search[py:py+h,px:px+w]
+                center = anchor.get('hover_center')
+                if name == 'DifficultySelect':
+                    center = (640, 155 if y < 250 else 423)
+                if center and not label_matches(patch, reference_image):
+                    # Only reviewed controls expand on hover. Re-evaluate the
+                    # same artwork at its normal scale, keeping all other anchors.
+                    candidate = unhover(img, anchor['box'], tuple(center))
+                    if label_matches(candidate, reference_image):
+                        scores.append(1.0)
+                        continue
                 if patch.shape != reference_image.shape:
                     raise RuntimeError('invalid_private_anchor')
                 crop_width = anchor.get('crop_width')
                 if crop_width is not None:
                     patch = patch[:, :crop_width]
                     reference_image = reference_image[:, :crop_width]
-                mae_limit = anchor.get('max_mae', 12.0) + (7.0 if scaled else 0.0)
-                mae = float(cv2.absdiff(patch, reference_image).mean())
-                if not anchor.get('grayscale') and mae > mae_limit:
+                gray = anchor.get('grayscale', False)
+                base = anchor.get('threshold', .75 if gray else .94)
+                # Fixed crops and the same scorer at every resolution.
+                # Only account for the measured loss on resampled frames.
+                mae_limit = anchor.get('max_mae', 12.) + (7 if scaled else 0)
+                if not gray and cv2.absdiff(patch, reference_image).mean() > mae_limit:
                     matched = False
                     scores.append(None)
                     break
-                if anchor.get('grayscale') or crop_width is not None or scaled:
-                    # JPEG/desktop scaling changes thin antialiased edges. Match the
-                    # luminance and keep the modal brightness rejection.
-                    bright = reference_image.max(axis=2) > 190
-                    if bright.any() and float(patch[bright].mean()) < float(reference_image[bright].mean()) * .65:
-                        matched = False
-                        break
-                    a = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
-                    b = cv2.cvtColor(reference_image, cv2.COLOR_BGR2GRAY)
-                    score = float(cv2.matchTemplate(a,b,cv2.TM_CCOEFF_NORMED)[0,0])
-                    scores.append(score)
-                    base_thr = anchor.get('threshold', .75 if anchor.get('grayscale') else .94)
-                    min_score = max(.80, base_thr - .12) if (scaled and not anchor.get('grayscale')) else base_thr
-                    if not (score >= min_score):
-                        matched = False
-                        break
-                    continue
-                params = JTemplateMatch(template=[anchor["template"]], roi=tuple(anchor["roi"]),
-                                        threshold=[anchor.get("threshold", 0.94)])
-                job = self.tasker.post_recognition(JRecognitionType.TemplateMatch, params, img)
-                # A miss is a valid recognition outcome, not a retryable input error.
-                deadline = time.monotonic() + 3
-                while not job.done:
-                    self.guard.check()
-                    if time.monotonic() > deadline:
-                        raise RuntimeError("recognition_timeout")
-                    time.sleep(0.01)
-                detail = job.get()
-                hit = bool(detail and detail.nodes and detail.nodes[-1].recognition.hit)
-                score = None
-                if detail and detail.nodes:
-                    best = detail.nodes[-1].recognition.best_result
-                    if best is not None:
-                        score = getattr(best, "score", None)
-                # CCOEFF is insensitive to dimming. Also compare the absolute colors
-                # at reviewed static locations so a modal overlay cannot authorize input.
+                bright = reference_image.max(axis=2) > 190
+                if bright.any() and patch[bright].mean() < reference_image[bright].mean() * .65:
+                    matched = False
+                    break
+                a, b = (cv2.cvtColor(t, cv2.COLOR_BGR2GRAY) for t in (patch, reference_image))
+                score = float(cv2.matchTemplate(a, b, cv2.TM_CCOEFF_NORMED)[0, 0])
                 scores.append(score)
-                matched &= hit
+                if score < base and not gray and scaled:
+                    # Suppress high-frequency differences from resampling, but
+                    # require independent agreement before accepting a weak hit.
+                    a, b = (cv2.GaussianBlur(t, (5, 5), 1.) for t in (a, b))
+                    soft = cv2.matchTemplate(a, b, cv2.TM_CCOEFF_NORMED)[0, 0]
+                    matched = score >= max(.80, base - .12) and soft >= base - .04
+                else:
+                    matched = score >= base
                 if not matched:
                     break
             all_scores[name] = scores
@@ -139,6 +139,7 @@ class Recognizer:
             return Recognition("BLOCKED", all_scores)
         suppressed = {parent for s in matches for parent in self.profile["states"][s].get("suppresses", [])}
         matches = [s for s in matches if s not in suppressed]
+        matches = self._resolve_variants(matches, all_scores)
         canonical = {self.profile['states'][s].get('canonical', s) for s in matches}
         if canonical == {'RestDetail'}:
             self.event_context = 'rest'

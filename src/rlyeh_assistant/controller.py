@@ -46,6 +46,9 @@ class Controller:
         self.native = Win32Controller(window["hwnd"], getattr(Capture, capture),
                                       getattr(Input, native_input), getattr(Input, keyboard_input))
         self.diagnostics = False
+        if input_method == 'AnchoredTouch':
+            from .touch_region import TouchRegion
+            self.touch_region = TouchRegion(window)
         self.held = False
         self.lease = None
         guard.cleanup = self.inactive if input_method == 'AnchoredTouch' else self.release_input
@@ -72,7 +75,19 @@ class Controller:
                 time.sleep(.15)
         raise RuntimeError('capture_unavailable:'+error)
 
-    def click(self, x, y):
+    def _authorize(self, before_contact):
+        if before_contact is None:
+            return
+        before_contact()
+        if self.input_method == 'AnchoredTouch':
+            self._require_touch_background()
+        else:
+            check_identity(self.window)
+            if self.lease and cursor_position() != self.lease[1]:
+                raise RuntimeError('cursor_moved_before_contact')
+        self.guard.check()
+
+    def click(self, x, y, *, before_contact=None):
         before = check_identity(self.window)
         touch_details = {}
         self.guard.check()
@@ -87,6 +102,7 @@ class Controller:
                 set_cursor_position(target)
                 self._hold_cursor(target, 0.12, phase='before_down')
                 check_identity(self.window)
+                self._authorize(before_contact)
                 self.held = True
                 self.guard.wait(self.native.post_touch_down(x,y))
                 self._hold_cursor(target, 0.16, phase='pressed')
@@ -101,6 +117,8 @@ class Controller:
             self._record_touch_target(touch_details, x, y)
             touch_details['hold_ms'] = round(TOUCH_HOLD_SECONDS * 1000)
             try:
+                self._authorize(before_contact)
+                self._scope_touch(touch_details, (x,y), (x,y))
                 self.held = True
                 touch_details['touch_started'] = time.time()
                 self.guard.wait(self.native.post_touch_down(x, y))
@@ -108,11 +126,14 @@ class Controller:
                 self.guard.wait(self.native.post_touch_up())
                 touch_details['touch_released'] = time.time()
                 self.held = False
+                if self.touch_region is not None:
+                    self.touch_region.restore()
                 self._touch_pause(.16)
                 touch_details['cursor_after'] = self._diagnostic_cursor()
             finally:
                 self.release_input()
         else:
+            self._authorize(before_contact)
             self.guard.wait(self.native.post_click(x, y))
         after = check_identity(self.window)
         return {"foreground_before": before["foreground"], "foreground_after": after["foreground"], **touch_details}
@@ -127,7 +148,7 @@ class Controller:
                 raise RuntimeError(f"cursor_interference:phase={phase}:expected={target}:actual={actual}")
             time.sleep(0.02)
 
-    def drag(self, x, y, end_x, end_y):
+    def drag(self, x, y, end_x, end_y, *, before_contact=None):
         before = check_identity(self.window)
         width, height = self.window['client']
         if not all(0 <= px < width and 0 <= py < height for px, py in ((x,y),(end_x,end_y))):
@@ -138,6 +159,8 @@ class Controller:
             touch_details['activation_notified'] = self._prepare_touch()
             self._record_touch_target(touch_details, x, y)
             try:
+                self._authorize(before_contact)
+                self._scope_touch(touch_details, (x,y), (end_x,end_y))
                 self.held = True
                 touch_details['touch_started'] = time.time()
                 self.guard.wait(self.native.post_touch_down(x, y))
@@ -148,6 +171,8 @@ class Controller:
                 self.guard.wait(self.native.post_touch_up())
                 touch_details['touch_released'] = time.time()
                 self.held = False
+                if self.touch_region is not None:
+                    self.touch_region.restore()
                 self._touch_pause(.16)
                 touch_details['cursor_after'] = self._diagnostic_cursor()
             finally:
@@ -159,6 +184,7 @@ class Controller:
         try:
             set_cursor_position(target)
             self._hold_cursor(target,.12)
+            self._authorize(before_contact)
             self.held = True
             self.guard.wait(self.native.post_touch_down(x,y))
             for step in range(1,13):
@@ -205,8 +231,28 @@ class Controller:
         # Give background Unity frames time to process activation. A 50ms
         # candidate missed EventDetail; retain the isolated successful timing.
         self._touch_pause(.5)
+        self._yield_to_mouse()
         self._require_touch_background()
         return notified
+
+    touch_region = None
+
+    def _scope_touch(self, details, start, end):
+        if self.touch_region is not None:
+            rect = self.touch_region.begin(start, end)
+            if self.diagnostics:
+                details['touch_region'] = rect
+            self._require_touch_background()
+            self.guard.check()
+
+    def _yield_to_mouse(self):
+        # Let a physical click finish BEFORE re-reading and authorizing the UI.
+        # A long drag in another app must not starve the runner.
+        from .window import u
+        for _ in range(25):
+            if not any(u.GetAsyncKeyState(key) & 0x8000 for key in (1, 2, 4)):
+                return
+            self._touch_pause(.012)
 
     def _require_touch_background(self):
         if check_identity(self.window)['foreground'] == self.window['hwnd']:
@@ -219,6 +265,13 @@ class Controller:
             time.sleep(min(.01, max(0, deadline-time.monotonic())))
 
     def release_input(self):
+        try:
+            self._release_input()
+        finally:
+            if self.touch_region is not None:
+                self.touch_region.restore()
+
+    def _release_input(self):
         if self.held:
             job = self.native.post_touch_up()
             deadline = time.monotonic()+0.5

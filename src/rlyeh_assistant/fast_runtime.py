@@ -2,6 +2,7 @@
 import json
 import time
 import itertools
+from dataclasses import replace
 import cv2
 from .controller import save_image, TouchRequiresBackground
 from .policy import FastPolicy, available_cells, Action
@@ -9,8 +10,13 @@ from .recognizer import point_to_client
 from .session_control import validate_resume, user_at_game, cursor_in_game
 from .window import check_identity, info, fit_game_client
 from .app_data import diagnostic_home
-from .preflight import runtime_profile
+from .progress import RunProgress
+from .vision import normalize
 from .strategy import Strategy
+
+
+class InputCancelled(RuntimeError):
+    """Raised exclusively before a DOWN has been submitted."""
 
 
 class RetryNavigation(RuntimeError):
@@ -40,6 +46,7 @@ class FastRunner:
         self.retry_navigation=False
         self.theme_select_retries=0
         self.event_retries=0
+        self.read_retries = 0
 
     def clear_pending(self):
         try:
@@ -108,6 +115,7 @@ class FastRunner:
             self.battle_settings_ready=False
             self.theme_select_retries=0
             self.event_retries=0
+            self.progress_time = time.monotonic()
             self.log('RESUMED',state=state)
             return state,image
 
@@ -147,6 +155,7 @@ class FastRunner:
         cells_since = None
         started = time.monotonic()
         trace = 0
+        last_probe = None
         while time.monotonic() < deadline:
             if self.controls_enabled and recoverable:
                 self.pause_for_game_foreground()
@@ -160,12 +169,14 @@ class FastRunner:
                 raise
             state = self.recog.recognize(image, self.ctrl.window['client']).state
             cells = None
+            map_reason = None
             if state == 'RouteMap' and self.policy.strategy is not None:
-                normalized = cv2.resize(image, tuple(self.profile['reference_size']))
+                normalized = normalize(image, self.profile['reference_size'])
                 try:
                     cells = available_cells(normalized)
                     self.policy.strategy.route_point(normalized, cells)
-                except RuntimeError:
+                except RuntimeError as exc:
+                    map_reason = str(exc)
                     state = 'UNKNOWN'  # Map icons appear after the HUD during scrolling.
             if state == 'BLOCKED':
                 if not recoverable:
@@ -183,24 +194,31 @@ class FastRunner:
                            and len(cells) == len(previous_cells)
                            and all(abs(x-px) <= 3 and abs(y-py) <= 3
                                    for (x,y),(px,py) in zip(cells, previous_cells)))
-                if not settled:
+                # UNKNOWN may have yielded identical cells but no valid route.
+                # Start a fresh interval on the first valid sample after it.
+                if cells_since is None or not settled:
                     cells_since = time.monotonic()
-                if cells_since is None or time.monotonic() - cells_since < 1.0:
+                if time.monotonic() - cells_since < 1.0:
                     repeats = 1
             else:
                 cells_since = None
+            if self.debug:
+                probe = (state, cells, map_reason)
+                if probe != last_probe:
+                    self.log('observation', source=source, state=state, cells=cells, reason=map_reason)
+                    last_probe = probe
             previous_cells = cells
             previous = state
             changed = allow_same or state != source or source_image is None
             if not changed and state == 'EventNext':
-                current = cv2.resize(image, tuple(self.profile['reference_size']))
-                old = cv2.resize(source_image, tuple(self.profile['reference_size']))
+                current = normalize(image, self.profile['reference_size'])
+                old = normalize(source_image, self.profile['reference_size'])
                 delta = cv2.absdiff(current[130:310,280:1010], old[130:310,280:1010])
                 changed = float((delta.max(axis=2) > 60).mean()) > .01
             if state != 'UNKNOWN' and repeats >= 2 and changed and (targets is None or state in targets or (allow_same and state==source)):
                 return state, image
             if targets is not None and state not in ('UNKNOWN', source) and state not in targets and repeats >= 2:
-                return state, image  # Re-plan only on a recognized screen.
+                raise RuntimeError(f'unexpected_transition:{source}->{state}')
             self.guard.check()
             time.sleep(.35)
         if self.debug:
@@ -230,39 +248,35 @@ class FastRunner:
             raise RuntimeError(f'pre_click_state_changed:{state}->{observed}')
         if observed != state:
             raise Reobserve(f'pre_click_state_changed:{state}->{observed}')
-        if state=='BattleAuto' and self.screen_checks is not None and not self.battle_settings_ready:
-            adjustment=self.screen_checks.battle_adjustment(image)
-            if adjustment:
-                name,point=adjustment
-                count=self.battle_adjustments.get(name,0)
-                if count>=(3 if name=='speed' else 2):raise RuntimeError('battle_setting_unconfirmed:'+name)
-                self.battle_adjustments[name]=count+1
-                self.log('BATTLE_SETTING',setting=name,attempt=count+1)
-                return Action(point,('BattleAuto','BattleVictory','BattleDefeat'),6),image
-            self.battle_settings_ready=True
-        elif state!='BattleAuto':
-            self.battle_adjustments={}
-            self.battle_settings_ready=False
-        if self.screen_checks is not None:
-            # After confirmed setup, end-of-battle HUD fades must not toggle it again.
-            details = {'battle_settings':'matched'} if state=='BattleAuto' and self.battle_settings_ready else self.screen_checks.check(state, image)
-            if details:
-                self.log('screen_check', state=state, **details)
         if state != 'ThemeSelect':
             self.theme_select_retries = 0
         if state not in ('EventChoices', 'EventChoiceSelected'):
             self.event_retries = 0
-        ref = tuple(self.profile['reference_size'])
-        interp = cv2.INTER_CUBIC if image.shape[1] < ref[0] else cv2.INTER_AREA
+        if state != 'BattleAuto':
+            self.battle_adjustments = {}
+            self.battle_settings_ready = False
         try:
-            action = self.policy.choose(state, cv2.resize(image, ref, interpolation=interp))
+            action = self.plan(state, image)
+            if state == 'BattleAuto' and action.point is None:
+                self.battle_settings_ready = True
         except RuntimeError as exc:
             reason = str(exc)
+            if reason.startswith(('difficulty_unreadable:', 'exceed_cards_unreadable', 'event_cost_currency_unrecognized')) and self.read_retries < 2:
+                self.read_retries += 1
+                self.log('READ_WAIT', state=state, reason=reason, attempt=self.read_retries)
+                raise Reobserve(reason) from None
+            self.read_retries = 0
             if state == 'ThemeSelect' and reason in ('selected_theme_not_visible', 'selected_theme_ambiguous') and self.theme_select_retries < 3:
                 self.theme_select_retries += 1
                 self.log('THEME_SELECT_WAIT', reason=reason, attempt=self.theme_select_retries)
                 raise Reobserve(reason) from None
-            if state in ('EventChoices', 'EventChoiceSelected') and reason in ('event_selection_not_confirmed', 'event_choices_unrecognized') and self.event_retries < 3:
+            # The touch ripple can cover the chosen row for several frames.
+            # Re-read only. Never replay the selection or replace its evidence.
+            if self.debug and reason == 'event_selection_mismatch':
+                save_image(diagnostic_home(self.root) / 'captures' / f'mismatch-{time.time_ns()}.png', image)
+            if (state in ('EventChoices', 'EventChoiceSelected') and self.event_retries < 3
+                    and reason in ('event_selection_not_confirmed', 'event_choices_unrecognized',
+                                   'event_selection_mismatch')):
                 self.event_retries += 1
                 self.log('EVENT_CHOICE_WAIT', state=state, reason=reason, attempt=self.event_retries)
                 raise Reobserve(reason) from None
@@ -275,56 +289,146 @@ class FastRunner:
             self.theme_select_retries = 0
         if state in ('EventChoices', 'EventChoiceSelected'):
             self.event_retries = 0
+        self.read_retries = 0
         return action, image
 
-    def run_once(self, run_id, *, max_actions=None, require_fresh=False):
+    def plan(self, state, image):
+        """Same side-effect-free decision for preview, preparation and final authorization."""
+        if self.screen_checks is not None:
+            if state == 'BattleAuto':
+                if not self.battle_settings_ready:
+                    adjustment = self.screen_checks.battle_adjustment(image)
+                    if adjustment:
+                        name, point = adjustment
+                        if self.battle_adjustments.get(name, 0) >= (3 if name == 'speed' else 2):
+                            raise RuntimeError('battle_setting_unconfirmed:' + name)
+                        return Action(point, ('BattleAuto', 'BattleVictory', 'BattleDefeat'), 6,
+                                      adjustment=name)
+            else:
+                self.screen_checks.check(state, image)
+        return self.policy.choose(state, normalize(image, self.profile['reference_size']))
+
+    def authorize(self, state, action):
+        def poll():
+            self.guard.check()
+            if self.control and self.control.poll():
+                raise InputCancelled('manual')
+
+        poll()
+        image = self.ctrl.screenshot()
+        observed = self.recog.recognize(image, self.ctrl.window['client']).state
+        if observed != state:
+            raise InputCancelled(f'pre_click_state_changed:{state}->{observed}')
+        try:
+            current = self.plan(state, image)
+        except RuntimeError as exc:
+            raise InputCancelled(str(exc)) from exc
+        if state == 'ThemeSelect' and current.point and action.point:
+            # The two gold corner arrows pulse around a stationary card.
+            # Live frames of the stationary card span y=506..511. The
+            # horizontal center distinguishes cards; the top decoration
+            # moves vertically even when the card content is pixel-identical.
+            x, y = action.point
+            if abs(current.point[0] - x) <= 4 and abs(current.point[1] - y) <= 8:
+                current = replace(current, point=action.point)
+        if action.event and action.event.matches(current.event):
+            # EventChoice.matches checks every row and the intended position.
+            point = action.point if state == 'EventChoices' else current.point
+            current = replace(current, point=point, event=action.event)
+        if current != action:
+            raise InputCancelled('pre_click_target_changed:' + state)
+        poll()
+
+    def recheck_map(self, attempts):
+        # Only called before DOWN. Never retry a delivered route selection.
+        if attempts >= 3:
+            state, image = self.recover('pre_click_target_changed:RouteMap', 'RouteMap')
+            return state, image, 0
+        self.log('MAP_RECHECK', attempt=attempts + 1)
+        state, image = self.stable(time.monotonic() + 10, targets=('RouteMap',))
+        return state, image, attempts + 1
+
+    def deliver(self, state, action):
+        def verify():
+            self.authorize(state, action)
+
+        point = point_to_client(action.point, self.profile['reference_size'], self.ctrl.window['client'])
+        if action.drag_to is not None:
+            end = point_to_client(action.drag_to, self.profile['reference_size'], self.ctrl.window['client'])
+            focus = self.ctrl.drag(*point, *end, before_contact=verify)
+        else:
+            focus = self.ctrl.click(*point, before_contact=verify)
+        # If delivery is uncertain the exception propagates and ends the batch.
+        self.policy.delivered(state, action)
+        if action.adjustment:
+            name = action.adjustment
+            self.battle_adjustments[name] = self.battle_adjustments.get(name, 0) + 1
+            self.log('BATTLE_SETTING', setting=name, attempt=self.battle_adjustments[name])
+        self.log('input', state=state, **focus)
+
+    def run_once(self, run_id, *, max_actions=None, require_fresh=False, initial=None):
         try:
             self.controls_enabled = True
             self.shop_waited = False
             self.theme_select_retries = 0
             self.event_retries = 0
-            state, image = self.stable(time.monotonic() + 15)
+            self.read_retries = 0
+            self.policy.pending_choice = None
+            self.battle_adjustments = {}
+            self.battle_settings_ready = False
+            progress = RunProgress()
+            map_rechecks = 0
+            state, image = initial if initial is not None else self.stable(time.monotonic() + 15)
+            if require_fresh and state not in ('ThemeTop', 'ThemeSelect', 'DifficultySelect'):
+                raise RuntimeError('fresh_start_requires_theme')
             self.clear_pending()
-            saw_result = state == 'RunResult'
-            progress_time = time.monotonic()
+            self.progress_time = time.monotonic()
             progress_state, progress_image = None, None
-            entered_run = state not in ('ThemeTop', 'ThemeSelect')
             retries={}
             for step in (range(max_actions) if max_actions else itertools.count()):
+                if progress.observe(state):
+                    if self.debug:
+                        save_image(diagnostic_home(self.root) / 'captures' / f'{run_id}-COMPLETE.png', image)
+                    self.log('RUN_COMPLETE', result='observed_result_and_return')
+                    return True
+                if state not in ('EventChoices', 'EventChoiceSelected'):
+                    self.policy.pending_choice = None
                 self.pause_for_game_foreground()
                 if self.control and self.control.poll():
                     state, image = self.manual_pause(state)
+                    continue
                 if state != 'RogueShop':
                     self.shop_waited = False
                 elif self.shop_wait and not self.shop_waited and self.execute:
                     state, image = self.wait_at_shop(image)
-                if state == 'RunResult':
-                    saw_result = True
-                entered_run |= state not in ('ThemeTop', 'ThemeSelect')
-                if state in ('ThemeTop', 'ThemeSelect') and entered_run and not saw_result:
-                    self.log('RUN_INCOMPLETE', reason='returned_without_result')
-                    entered_run = False
-                if state in ('ThemeTop', 'ThemeSelect') and saw_result:
-                    if self.debug:
-                        save_image(diagnostic_home(self.root) / 'captures' / f'{run_id}-COMPLETE.png', image)
-                    self.log('RUN_COMPLETE', result='reviewed_stage5_result_and_return')
-                    return True
-                normalized = cv2.resize(image, (1281,670))
+                    continue
+                normalized = normalize(image)
                 region = normalized[130:585,280:1010]
                 progressed = state != progress_state or progress_image is None
                 if not progressed and state in ('EventNext','EventChoices','RestCoins','BattleAuto'):
                     progressed = float((cv2.absdiff(region,progress_image).max(axis=2)>60).mean()) > .01
                 if progressed:
-                    progress_time = time.monotonic()
+                    self.progress_time = time.monotonic()
                     progress_state, progress_image = state, region.copy()
-                elif time.monotonic()-progress_time > 120:
+                elif time.monotonic()-self.progress_time > 120:
                     state, image = self.recover('no_progress',state)
-                    progress_time = time.monotonic()
+                    self.progress_time = time.monotonic()
                     continue
                 try:
+                    # A map can look stationary for a second before a second
+                    # camera pan. Never promote a single moving frame to a plan.
+                    settled = self.plan(state, image) if state == 'RouteMap' else None
                     action, image = self.prepare_action(state)
-                except Reobserve:
-                    state, image = self.stable(time.monotonic()+15)
+                    if settled and settled != action:
+                        raise InputCancelled('pre_click_target_changed:RouteMap')
+                except Reobserve as exc:
+                    if str(exc) == 'event_selection_mismatch':
+                        state, image = self.stable(time.monotonic()+5, targets=('EventChoiceSelected',))
+                    else:
+                        state, image = self.stable(time.monotonic()+15)
+                    continue
+                except InputCancelled as exc:
+                    state, image, map_rechecks = self.recheck_map(map_rechecks)
                     continue
                 except RuntimeError as exc:
                     if str(exc) == 'battle_defeat':
@@ -338,18 +442,29 @@ class FastRunner:
                 if self.debug:
                     save_image(diagnostic_home(self.root) / 'captures' / f'{run_id}-{step}-{state}.png', image)
                 self.log('decision', step=step, state=state, point=action.point,
-                         targets=action.targets, dry_run=not self.execute)
+                         targets=action.targets, dry_run=not self.execute,
+                         difficulty=action.difficulty, skipped_locked=action.locked,
+                         requested_difficulty=getattr(self.policy.strategy, 'difficulty', None),
+                         event_y=action.event.y if action.event else None,
+                         currency=action.event.currency if action.event else None)
                 if not self.execute:
                     return False
                 if action.point is not None:
-                    # Current UI determines the action; no persistent input lock.
-                    point = point_to_client(action.point, self.profile['reference_size'], self.ctrl.window['client'])
                     try:
-                        if action.drag_to is not None:
-                            end = point_to_client(action.drag_to, self.profile['reference_size'], self.ctrl.window['client'])
-                            focus = self.ctrl.drag(*point,*end)
+                        self.deliver(state, action)
+                        progress.delivered(state)
+                        map_rechecks = 0
+                    except InputCancelled as exc:
+                        self.log('INPUT_CANCELLED', state=state, reason=str(exc))
+                        if self.control and self.control.paused:
+                            state, image = self.manual_pause(state)
+                        elif state == 'RouteMap' and str(exc) in (
+                                'pre_click_target_changed:RouteMap', 'unrecognized_route_node',
+                                'ambiguous_available_cells'):
+                            state, image, map_rechecks = self.recheck_map(map_rechecks)
                         else:
-                            focus = self.ctrl.click(*point)
+                            state, image = self.recover(str(exc), state)
+                        continue
                     except TouchRequiresBackground:
                         # This exception is only raised before contact delivery.
                         # All unknown/partially delivered input failures stay pending.
@@ -359,7 +474,6 @@ class FastRunner:
                         self.control.pause('game_foreground')
                         state, image = self.manual_pause(state)
                         continue
-                    self.log('input', state=state, **focus)
                 # Only opening a non-consuming detail page is replayable once.
                 retryable=state in ('ThemeTop','ThemeSelect','EventDetail','ShopDetail','RestDetail')
                 self.retry_navigation=retryable and retries.get(state,0)<1

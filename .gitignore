@@ -52,6 +52,7 @@ obj/
 # Historical local investigation records are retained, not published.
 docs/*
 !docs/USER_GUIDE.md
+!docs/EXECUTION_KO.md
 !docs/LICENSE_NOTICE.md
 !docs/SOURCE_BUILD.md
 !docs/VALIDATION.md
@@ -64,3 +65,4 @@ docs/*
 # Current GUI design proposal (no game assets).
 !docs/GUI_DESIGN.md
 !docs/gui-preview.html
+!docs/RELEASE_V0_2_0.md

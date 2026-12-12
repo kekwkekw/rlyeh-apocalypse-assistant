@@ -19,7 +19,7 @@ class App:
     def __init__(self,window,instance=None):
         self.window,self.instance=window,instance
         self.worker=Worker(ROOT);self.closing=False;self.busy=False;self.mode=None
-        self.finished=False;self.paused=False;self.hotkey=None;self.notifier=None
+        self.finished=False;self.paused=False;self.hotkeys=[];self.notifier=None
         self.hotkey_events=queue.Queue();self.vars={};self.mutable=[];self.fixed=[]
         self.saved=load_settings(ROOT)
         manifest=ROOT/'PACKAGE_MANIFEST.json'
@@ -103,14 +103,13 @@ class App:
             self.finished=False;self.mode='check' if preflight else 'run';self.paused=False
             self.pause_button.configure(text='일시정지')
             if not preflight:
-                try:self.hotkey=Hotkey(self.pause_key.get(),lambda:self.hotkey_events.put(True))
-                except RuntimeError as exc:self.hotkey=None;self.append('단축키 사용 불가 · GUI 버튼 사용: '+str(exc))
+                self.register_keys()
             self.persist()
             self.worker.start(count,preflight=preflight,debug=self.debug.get(),input_method=INPUT_LABELS[self.input_method.get()],resume=True,**self.options())
             self.controls(True);self.progress.set('화면 검사' if preflight else progress_text(0,count)+' · 현재 판 포함')
             self.status.set('준비 중 · 창 자동 조정 및 현재 화면 확인')
         except Exception as exc:
-            if self.hotkey:self.hotkey.close();self.hotkey=None
+            self.release_keys()
             self.status.set(str(exc));self.append(str(exc));self.log_fold.set_open(True)
     def toggle_pause(self):
         if not self.busy or self.mode!='run' or self.closing:return
@@ -125,7 +124,7 @@ class App:
         if self.busy:self.closing=True;self.stop();self.status.set('입력을 해제한 뒤 창을 닫습니다.')
         else:self.destroy()
     def destroy(self):
-        if self.hotkey:self.hotkey.close();self.hotkey=None
+        self.release_keys()
         if self.notifier:self.notifier.close();self.notifier=None
         if self.instance:self.instance.close();self.instance=None
         self.progress_bar.stop()
@@ -134,8 +133,25 @@ class App:
         if self.busy:self.append('실행을 마친 뒤 GUI를 다시 열 수 있습니다.');return
         self.persist();self.destroy()
         subprocess.Popen([sys.executable,str(ROOT/'gui.py')],cwd=ROOT,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    def register_keys(self):
+        # Each execution owns a queue. A delayed callback cannot stop a later run.
+        events=self.hotkey_events=queue.Queue()
+        for key,action in [('F8','stop'),(self.pause_key.get(),'pause')]:
+            try:
+                self.hotkeys.append(Hotkey(key,lambda action=action:events.put(action)))
+            except RuntimeError as exc:
+                self.append(f'{key} 등록 실패 · GUI 버튼 사용 권장 · {exc}')
+    def release_keys(self):
+        for key in self.hotkeys:key.close()
+        self.hotkeys.clear()
+        self.hotkey_events=queue.Queue()
     def poll(self):
-        while not self.hotkey_events.empty():self.hotkey_events.get_nowait();self.toggle_pause()
+        while not self.hotkey_events.empty():
+            if self.hotkey_events.get_nowait()=='stop':
+                self.stop()
+                self.release_keys()
+                break
+            self.toggle_pause()
         while True:
             try:row=self.worker.messages.get_nowait()
             except queue.Empty:break
@@ -145,7 +161,7 @@ class App:
             if event=='batch_progress':
                 self.completed=row['completed'];self.requested=row['requested']
                 self.progress.set(progress_text(self.completed,self.requested));self.update_progress_bar()
-            if event in ('STOP','BATCH_STOP','CONTROL_ERROR') or (event=='PREFLIGHT' and not row.get('passed')):
+            if event in ('STOP','BATCH_STOP','CONTROL_ERROR') or (event=='PREFLIGHT' and row.get('passed') is False):
                 self.log_fold.set_open(True)
             if event=='PAUSED' and row.get('reason') not in ('manual','game_foreground','shop_wait'):
                 self.log_fold.set_open(True)
@@ -160,7 +176,7 @@ class App:
                 except Exception as exc:self.append('알림 전달 실패: '+str(exc))
             if event=='worker_message' and row.get('message'):self.append(row['message'])
             if event=='GUI_WORKER_EXIT':
-                if self.hotkey:self.hotkey.close();self.hotkey=None
+                self.release_keys()
                 self.paused=False;self.pause_button.configure(text='일시정지');self.controls(False)
                 code=row['exit_code']
                 if code==130:self.status.set('중단됨 · 현재 화면에서 다시 시작할 수 있습니다.')

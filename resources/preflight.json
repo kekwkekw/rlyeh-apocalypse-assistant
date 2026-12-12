@@ -3874,6 +3874,7 @@
           29
         ],
         "template": "preflight-deck-depart.png",
+        "hover_center": [1169, 620],
         "max_mae": 12
       }
     ],

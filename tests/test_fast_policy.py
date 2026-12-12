@@ -25,9 +25,8 @@ class FastPolicyTests(unittest.TestCase):
         for state in ('ThemeSelect','ThemeTop','DifficultySelect'):
             with self.assertRaisesRegex(RuntimeError,'no_fast_action'):
                 FastPolicy().choose(state,None)
-        action=FastPolicy(allow_start=True).choose('DifficultySelect',None)
-        self.assertEqual(action.point,(640,421))
-        self.assertEqual(action.targets,('StarterRelicSelect',))
+        with self.assertRaisesRegex(RuntimeError, 'difficulty_strategy_required'):
+            FastPolicy(allow_start=True).choose('DifficultySelect',None)
 
     def test_missing_route_never_falls_back_to_coordinates(self):
         with self.assertRaises(RuntimeError):

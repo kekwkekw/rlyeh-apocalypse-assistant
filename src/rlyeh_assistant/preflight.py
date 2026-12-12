@@ -6,15 +6,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 from .image_io import read_image
+from .vision import normalize, resource_file, skip_controls, control_visible, unhover
 
 LOCALIZER_SHA256 = '45C1A7F7048FE1DF2C6BE7293B64AC882869807717A6783B2D3DE85293C74EAE'
 REFERENCE = [1281, 670]
 TICKET_BOX = (1180, 571, 59, 22)
-
-
-def _resize_to_reference(image, reference):
-    interp = cv2.INTER_CUBIC if image.shape[1] < reference[0] else cv2.INTER_AREA
-    return cv2.resize(image, tuple(reference), interpolation=interp)
 
 
 def _extract_ticket_glyphs(gray, threshold):
@@ -77,6 +73,14 @@ def runtime_profile(profile, use_skip_tickets=True):
     selected = [a for a in anchors if a['template'] in ('NormalBattleDetail-0.png', 'NormalBattleDetail-3.png')]
     if len(selected) != 2:
         raise RuntimeError('normal_battle_anchors_changed')
+    # The transparent title icon can overlap a map node. Accept a second,
+    # independent layout only with the decision button plus both skip controls.
+    controls = skip_controls(anchors)
+    if len(controls) == 2:
+        profile['states']['NormalBattleWithSkip'] = dict(
+            anchors=[dict(a, control=True) for a in controls + [
+                next(a for a in selected if a['template'] == 'NormalBattleDetail-3.png')]],
+            canonical='NormalBattleDetail', suppresses=['RouteMap'])
     profile['states']['NormalBattleDetail']['anchors'] = selected
     # Identify the page independently of settings/buttons that we can repair.
     profile['states']['BattleAuto']['anchors'] = [a for a in profile['states']['BattleAuto']['anchors'] if a['template'] != 'BattleAuto-2.png']
@@ -100,7 +104,11 @@ class ScreenChecks:
     def __init__(self, root, use_skip_tickets=True):
         self.root = Path(root)
         self.use_skip_tickets = use_skip_tickets
-        self.spec = json.loads((self.root/'fixtures-private/preflight.json').read_text())
+        self.spec = json.loads(resource_file(self.root, 'preflight.json').read_text())
+        profile = json.loads(resource_file(self.root, 'profile.json').read_text())
+        controls = skip_controls(profile['states']['NormalBattleDetail']['anchors'])
+        self.skip_controls = [(a, read_image(self.root/'fixtures-private/image'/a['template']))
+                              for a in controls]
         if use_skip_tickets and set(self.spec['ticket_digits']) != set('0123456789'):
             raise RuntimeError('ticket_digit_templates_incomplete')
         if any(not self.spec.get('screen_checks',{}).get(s) for s in ('DeckSelect','BattleAuto')):
@@ -150,7 +158,7 @@ class ScreenChecks:
         return balance['tickets']
 
     def battle_adjustment(self,image):
-        image=_resize_to_reference(image,REFERENCE)
+        image=normalize(image,REFERENCE)
         for spec in self.spec['screen_checks']['BattleAuto']:
             x,y,w,h=spec['box']
             ref=read_image(self.root/'fixtures-private/image'/spec['template'])
@@ -161,11 +169,15 @@ class ScreenChecks:
         return None
 
     def check(self, state, image):
-        image = _resize_to_reference(image, REFERENCE)
+        image = normalize(image, REFERENCE)
         if state == 'NormalBattleDetail':
             if not self.use_skip_tickets:
                 return {'skip_tickets': 'disabled', 'battle': 'normal_ui'}
-            return self.ticket_balance(image)
+            balance = self.ticket_balance(image)
+            if len(self.skip_controls) != 2 or not all(
+                    control_visible(image, a, t) for a, t in self.skip_controls):
+                raise RuntimeError('skip_button_unrecognized')
+            return balance
         if state=='BattleAuto':
             return {'battle_settings':'adjust_on_run' if self.battle_adjustment(image) else 'matched'}
         checks = self.spec.get('screen_checks',{}).get(state,[])
@@ -173,8 +185,16 @@ class ScreenChecks:
             x,y,w,h = spec['box']
             ref = read_image(self.root/'fixtures-private/image'/spec['template'])
             patch = image[y:y+h,x:x+w]
-            if ref is None or ref.shape != patch.shape or float(cv2.absdiff(ref,patch).mean()) > spec.get('max_mae',8):
-                raise RuntimeError('depart_unavailable' if state=='DeckSelect' else 'setup_not_reviewed:'+state+':'+spec['name'])
+            if ref is not None and ref.shape == patch.shape:
+                limit = spec.get('max_mae', 8)
+                if cv2.absdiff(ref, patch).mean() <= limit:
+                    continue
+                center = spec.get('hover_center')
+                if center and cv2.absdiff(ref, unhover(image, spec['box'], tuple(center))).mean() <= limit:
+                    continue
+            if state == 'DeckSelect':
+                raise RuntimeError('depart_unavailable')
+            raise RuntimeError('setup_not_reviewed:' + state + ':' + spec['name'])
         return {s['name']: 'matched' for s in checks}
 
 

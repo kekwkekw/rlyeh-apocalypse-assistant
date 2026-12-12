@@ -114,15 +114,14 @@ def work_area(hwnd):
 
 
 def fit_plan(window, area, reference=(1281,670)):
-    """Pure geometry planning in physical pixels; keep a usable compatible client."""
+    """Pure geometry planning in physical pixels; prefer reference pixels on Start and Resume."""
     cw,ch=window['client']; left,top,right,bottom=window['outer']
     fw=max(0,right-left-cw); fh=max(0,bottom-top-ch)
     if window.get('iconic') or fw>100 or fh>150:
         fw,fh=18,47
     aw,ah=area[2]-area[0]-fw,area[3]-area[1]-fh
     if min(aw,ah)<=0:raise RuntimeError('work_area_unavailable')
-    compatible=min(cw,ch)>0 and abs(cw/ch-reference[0]/reference[1])<=.01
-    desired=(cw,ch) if compatible and not window.get('iconic') and not window.get('maximized') else reference
+    desired=reference
     scale=min(1,aw/desired[0],ah/desired[1])
     size=[max(1,round(desired[0]*scale)),max(1,round(desired[1]*scale))]
     outer=[size[0]+fw,size[1]+fh]
