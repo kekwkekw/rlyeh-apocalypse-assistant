@@ -42,3 +42,7 @@ portable GUI는 runtime Python과 native/maa-touch manifest만 사용하며 개�
 ## 테스트
 
 .venv\Scripts\python.exe -m unittest discover -s tests -v. 비공개 전체 캡처가 필요한 검사는 자료가 없으면 skip될 수 있습니다. 개인 실기 캡처를 공개 source ZIP에 추가하지 않습니다.
+
+## 터치 작업 스레드
+
+prepare2는 노출 지점의 창 준비 조건과 60초 유휴 종료 시점의 입력 동기화를 포함합니다. 두 수정이 적용됐는지 확인한 뒤 컴파일합니다.

@@ -13,7 +13,13 @@ window preparation/borrowing path when the click point is not occluded.
 It retains upstream activation suppression, alpha=1, temporary topmost,
 hit-test, contact delivery, and ownership-aware restoration. The flag is set
 only after the application checks its isolated runtime manifest and native
-version. Without the flag the upstream branch is unchanged.
+version. Without the flag the window preparation branch is unchanged.
+
+Revision prepare2 also synchronizes touch worker idle shutdown with contact
+startup, regardless of the flag. A new contact renews the activity timestamp
+before window preparation or joins a retiring worker outside the mutex.
+The 60-second idle threshold is unchanged. Failed input is never replayed
+by this modification.
 
 This can briefly fade an exposed game window on every input. It does not move
 the physical mouse or request foreground activation. Mouse input on an
