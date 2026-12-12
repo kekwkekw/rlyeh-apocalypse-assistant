@@ -12,7 +12,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from rlyeh_assistant.controller import Controller
 from rlyeh_assistant.fast_runtime import FastRunner, InputCancelled, run_batch
-from rlyeh_assistant.policy import Action
+from rlyeh_assistant.policy import Action, NAVIGATION
 from rlyeh_assistant.progress import RunProgress
 from rlyeh_assistant.preflight import ScreenChecks
 from rlyeh_assistant.recognizer import Recognition, Recognizer
@@ -149,9 +149,29 @@ class ExecutionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'done'):
             self.runner.run_once('map', max_actions=4)
         self.assertEqual(sent, [(391,253)])
-        self.assertEqual(self.runner.stable.call_args_list[1].kwargs['targets'], ('RouteMap',))
+        self.assertEqual(self.runner.stable.call_args_list[1].kwargs['targets'], NAVIGATION)
         with self.assertRaisesRegex(RuntimeError, 'pre_click_target_changed'):
             self.runner.recheck_map(3)
+
+    def test_map_recheck_can_finish_on_detail_without_replaying_route(self):
+        # The live sequence after PostBattleRelic: moving map, unreadable
+        # frame, then a stable event panel. Never issue the stale map click.
+        self.rec.recognize.side_effect = [Recognition(s, {}) for s in
+                                          ('RouteMap','UNKNOWN','EventDetail','EventDetail')]
+        with patch('rlyeh_assistant.fast_runtime.time.sleep'):
+            state, image, attempts = self.runner.recheck_map(1)
+        self.assertEqual((state, attempts), ('EventDetail', 0))
+        self.assertEqual(self.runner.plan(state, image).point, (1179,554))
+        self.assertEqual(self.ctrl.native.mock_calls, [])
+        self.assertEqual(self.rec.recognize.call_count, 4)
+
+    def test_map_recheck_rejects_unrelated_screen(self):
+        self.rec.recognize.return_value = Recognition('ThemeSelect', {})
+        with patch('rlyeh_assistant.fast_runtime.time.sleep'), self.assertRaisesRegex(RuntimeError,'unexpected_transition'):
+            self.runner.recheck_map(0)
+        self.assertFalse(self.runner.map_in_motion('pre_click_state_changed:RouteMap->ThemeSelect'))
+        self.assertFalse(self.runner.map_in_motion('pre_click_state_changed:RouteMap->BLOCKED'))
+        self.assertTrue(self.runner.map_in_motion('pre_click_state_changed:RouteMap->EventDetail'))
 
     def test_return_without_result_stops_finite_and_unlimited(self):
         self.ctrl.input_method = 'Offline'

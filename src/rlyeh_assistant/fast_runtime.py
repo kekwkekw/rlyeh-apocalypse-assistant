@@ -5,7 +5,7 @@ import itertools
 from dataclasses import replace
 import cv2
 from .controller import save_image, TouchRequiresBackground
-from .policy import FastPolicy, available_cells, Action
+from .policy import FastPolicy, available_cells, Action, NAVIGATION
 from .recognizer import point_to_client
 from .session_control import validate_resume, user_at_game, cursor_in_game
 from .window import check_identity, info, fit_game_client
@@ -339,14 +339,24 @@ class FastRunner:
             raise InputCancelled('pre_click_target_changed:' + state)
         poll()
 
+    @staticmethod
+    def map_in_motion(reason):
+        if reason in ('pre_click_target_changed:RouteMap', 'unrecognized_route_node',
+                      'ambiguous_available_cells', 'unrecognized_map_side_panel'):
+            return True
+        prefix = 'pre_click_state_changed:RouteMap->'
+        return reason.startswith(prefix) and reason[len(prefix):] in NAVIGATION + ('UNKNOWN',)
+
     def recheck_map(self, attempts):
         # Only called before DOWN. Never retry a delivered route selection.
         if attempts >= 3:
             state, image = self.recover('pre_click_target_changed:RouteMap', 'RouteMap')
             return state, image, 0
         self.log('MAP_RECHECK', attempt=attempts + 1)
-        state, image = self.stable(time.monotonic() + 10, targets=('RouteMap',))
-        return state, image, attempts + 1
+        # A reward can return through a scrolling map directly to a detail
+        # panel. Drop the stale point and require a new stable observation.
+        state, image = self.stable(time.monotonic() + 10, targets=NAVIGATION)
+        return state, image, attempts + 1 if state == 'RouteMap' else 0
 
     def deliver(self, state, action):
         def verify():
@@ -422,7 +432,9 @@ class FastRunner:
                     if settled and settled != action:
                         raise InputCancelled('pre_click_target_changed:RouteMap')
                 except Reobserve as exc:
-                    if str(exc) == 'event_selection_mismatch':
+                    if state == 'RouteMap' and self.map_in_motion(str(exc)):
+                        state, image, map_rechecks = self.recheck_map(map_rechecks)
+                    elif str(exc) == 'event_selection_mismatch':
                         state, image = self.stable(time.monotonic()+5, targets=('EventChoiceSelected',))
                     else:
                         state, image = self.stable(time.monotonic()+15)
@@ -431,6 +443,9 @@ class FastRunner:
                     state, image, map_rechecks = self.recheck_map(map_rechecks)
                     continue
                 except RuntimeError as exc:
+                    if state == 'RouteMap' and self.map_in_motion(str(exc)):
+                        state, image, map_rechecks = self.recheck_map(map_rechecks)
+                        continue
                     if str(exc) == 'battle_defeat':
                         raise
                     state, image = self.recover(str(exc), state)
@@ -458,9 +473,7 @@ class FastRunner:
                         self.log('INPUT_CANCELLED', state=state, reason=str(exc))
                         if self.control and self.control.paused:
                             state, image = self.manual_pause(state)
-                        elif state == 'RouteMap' and str(exc) in (
-                                'pre_click_target_changed:RouteMap', 'unrecognized_route_node',
-                                'ambiguous_available_cells'):
+                        elif state == 'RouteMap' and self.map_in_motion(str(exc)):
                             state, image, map_rechecks = self.recheck_map(map_rechecks)
                         else:
                             state, image = self.recover(str(exc), state)

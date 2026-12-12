@@ -4,6 +4,8 @@ import cv2
 import numpy as np
 from .events import EventChoice, scroll_needed
 
+NAVIGATION = ('RouteMap','NormalBattleDetail','EventDetail','ShopDetail','RestDetail','LegionDetail','BossDetail','FinalBossDetail','SpecialBattleDetail','ExceedDetail','StageIntro')
+
 @dataclass(frozen=True)
 class Action:
     point: tuple[int, int] | None
@@ -54,7 +56,7 @@ class FastPolicy:
         self.pending_choice = action.event if state == 'EventChoices' else None
 
     def choose(self, state, image):
-        navigation = ('RouteMap','NormalBattleDetail','EventDetail','ShopDetail','RestDetail','LegionDetail','BossDetail','FinalBossDetail','SpecialBattleDetail','ExceedDetail','StageIntro')
+        navigation = NAVIGATION
         if state == 'StageIntro':
             return Action((640,415),navigation[:-1],30)
         if state == 'ThemeTopResume':
