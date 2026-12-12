@@ -17,9 +17,9 @@ class FitWindowTests(unittest.TestCase):
         with patch('rlyeh_assistant.window.info',side_effect=[base,after]),patch('rlyeh_assistant.window.u.IsZoomed',return_value=False),patch('rlyeh_assistant.window.u.ShowWindow') as show,patch('rlyeh_assistant.window.u.SetForegroundWindow'),patch('rlyeh_assistant.window.work_area',return_value=[0,0,1920,1040]),patch('rlyeh_assistant.window.u.SetWindowPos') as setter:
             _,changed=fit_game_client(base)
         self.assertTrue(changed);show.assert_called_once();setter.assert_not_called()
-    def test_compatible_small_client_is_preserved_and_offscreen_position_corrected(self):
+    def test_compatible_small_client_is_normalized_and_offscreen_position_corrected(self):
         base=self.base(client=[1024,536],outer=[1700,800,2742,1383])
-        plan=fit_plan(base,[0,0,1920,1040]);self.assertEqual(plan['client'],[1024,536]);self.assertEqual(plan['position'],[878,457])
+        plan=fit_plan(base,[0,0,1920,1040]);self.assertEqual(plan['client'],[1281,670]);self.assertEqual(plan['position'],[621,323])
     def test_small_secondary_monitor_is_respected(self):
         plan=fit_plan(self.base(),[-1280,0,0,720]);x,y=plan['position'];w,h=plan['outer']
         self.assertGreaterEqual(x,-1280);self.assertLessEqual(x+w,0);self.assertLessEqual(y+h,720)

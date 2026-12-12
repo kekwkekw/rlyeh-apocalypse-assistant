@@ -571,6 +571,7 @@
         },
         {
           "template": "BomSelect-1.png",
+          "hover_center": [1152, 598],
           "roi": [
             1065,
             573,
@@ -2801,6 +2802,21 @@
         }
       ],
       "canonical": "BattleVictory",
+      "blocked": false,
+      "suppresses": [],
+      "colors": []
+    },
+    "BattleDefeatKoNext": {
+      "anchors": [
+        {
+          "template": "BattleDefeatKo-header.png",
+          "box": [844, 210, 301, 67],
+          "roi": [844, 210, 301, 67],
+          "threshold": 0.85,
+          "grayscale": true
+        }
+      ],
+      "canonical": "BattleDefeat",
       "blocked": false,
       "suppresses": [],
       "colors": []

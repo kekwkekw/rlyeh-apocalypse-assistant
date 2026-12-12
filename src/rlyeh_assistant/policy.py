@@ -2,7 +2,9 @@
 from dataclasses import dataclass
 import cv2
 import numpy as np
-from .events import rows as event_rows, selected as event_selected, scroll_needed
+from .events import EventChoice, scroll_needed
+
+NAVIGATION = ('RouteMap','NormalBattleDetail','EventDetail','ShopDetail','RestDetail','LegionDetail','BossDetail','FinalBossDetail','SpecialBattleDetail','ExceedDetail','StageIntro')
 
 @dataclass(frozen=True)
 class Action:
@@ -10,6 +12,10 @@ class Action:
     targets: tuple[str, ...]
     timeout: float = 18
     drag_to: tuple[int, int] | None = None
+    event: EventChoice | None = None
+    adjustment: str | None = None
+    difficulty: str | None = None
+    locked: tuple[str, ...] = ()
 
 def available_cells(image):
     # A side panel must never fall through to map clicks when its type is unknown.
@@ -43,11 +49,14 @@ class FastPolicy:
         self.allow_start=allow_start
         self.strategy = strategy
         self.event_layout = None
-        self.event_selected_y = None
+        self.pending_choice = None
         self.use_skip_tickets = use_skip_tickets
 
+    def delivered(self, state, action):
+        self.pending_choice = action.event if state == 'EventChoices' else None
+
     def choose(self, state, image):
-        navigation = ('RouteMap','NormalBattleDetail','EventDetail','ShopDetail','RestDetail','LegionDetail','BossDetail','FinalBossDetail','SpecialBattleDetail','ExceedDetail','StageIntro')
+        navigation = NAVIGATION
         if state == 'StageIntro':
             return Action((640,415),navigation[:-1],30)
         if state == 'ThemeTopResume':
@@ -56,10 +65,12 @@ class FastPolicy:
             return Action((1138,568),('DifficultySelect',))
         if state == 'ThemeSelect' and self.allow_start:
             point = self.strategy.selected_theme_point(image) if self.strategy else (213,510)
-            return Action(point,('ThemeTop',))
+            return Action(point,('ThemeTop','ThemeTopResume'))
         if state == 'DifficultySelect' and self.allow_start:
-            point = self.strategy.difficulty_point(image) if self.strategy else (640,421)
-            return Action(point,('StarterRelicSelect',),45)
+            if self.strategy is None:
+                raise RuntimeError('difficulty_strategy_required')
+            point, name, locked = self.strategy.difficulty_choice(image)
+            return Action(point, ('StarterRelicSelect',), 45, difficulty=name, locked=locked)
         if state == 'StarterRelicSelect':
             point = self.strategy.starter_point(image) if self.strategy else (411,340)
             return Action(point,('BomSelect',))
@@ -97,19 +108,16 @@ class FastPolicy:
             if scroll_needed(image,position):
                 start,end = ((800,550),(800,330)) if position == 'bottom' else ((800,330),(800,550))
                 return Action(start,('EventChoices',),drag_to=end)
-            choices = event_rows(image)
-            if not choices:
-                raise RuntimeError('event_choices_unrecognized')
-            y = choices[0 if position == 'top' else -1]
-            self.event_layout.cost(image,y)
-            self.event_selected_y = y
-            return Action((640,y),event_targets,30)
+            choice = EventChoice.read(image, self.event_layout, position, False)
+            return Action((640, choice.y), event_targets, 30, event=choice)
         if state == 'EventChoiceSelected':
-            choices = [y for y in event_rows(image) if event_selected(image,y)]
-            if len(choices) != 1:
-                raise RuntimeError('event_selection_not_confirmed')
-            self.event_layout.cost(image,choices[0])
-            return Action((1152,553),event_targets,30)
+            if self.event_layout is None:
+                raise RuntimeError('event_layout_required')
+            position = self.strategy.event_position if self.strategy else 'top'
+            choice = EventChoice.read(image, self.event_layout, position, True)
+            if self.pending_choice is not None and not self.pending_choice.matches(choice):
+                raise RuntimeError('event_selection_mismatch')
+            return Action((1152, 553), event_targets, 30, event=choice)
         if state in ('BlessingUpgradeResult','RelicAcquired'):
             return Action((1152,553),event_targets,30)
         if state == 'ShopDetail':

@@ -42,12 +42,33 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(alternate.route_point(self.image,cells),(300,200))
         self.assertEqual(alternate.route_point(self.image,cells+[(900,200)]),(300,200))
 
-    def test_highest_skips_unrecognized_locked_rows(self):
+    def test_highest_only_skips_verified_locked_rows(self):
         self.image[100:124,20:44] = self.patterns['normal']
         self.image[200:224,20:44] = self.patterns['hard']
-        self.assertEqual(Strategy(self.root,difficulty='highest').difficulty_point(self.image),(100,200))
-        with self.assertRaisesRegex(RuntimeError,'difficulty_locked'):
-            Strategy(self.root,difficulty='eldritch').difficulty_point(self.image)
+        strategy = Strategy(self.root, difficulty='highest')
+        with self.assertRaisesRegex(RuntimeError, 'difficulty_unreadable:eldritch'):
+            strategy.difficulty_point(self.image)
+        self.assertEqual(Strategy(self.root, difficulty='hard').difficulty_point(self.image), (100, 200))
+        strategy.spec['difficulty']['eldritch']['locked_template'] = 'special.png'
+        self.image[300:324,20:44] = self.patterns['special']
+        self.assertEqual(strategy.difficulty_choice(self.image), ((100, 200), 'hard', ('eldritch',)))
+        strategy.difficulty = 'eldritch'
+        with self.assertRaisesRegex(RuntimeError, 'difficulty_locked'):
+            strategy.difficulty_point(self.image)
+        self.image[300:324,20:44] = self.patterns['eldritch']
+        self.assertEqual(strategy.difficulty_point(self.image), (100, 300))
+        self.image[300:312,20:44] = 0
+        with self.assertRaisesRegex(RuntimeError, 'difficulty_unreadable'):
+            strategy.difficulty_point(self.image)
+
+    def test_name_cannot_override_missing_difficulty_symbol(self):
+        strategy = Strategy(self.root, difficulty='highest')
+        strategy.spec['difficulty']['eldritch']['symbol_box'] = [60, 300, 24, 24]
+        self.image[300:324,20:44] = self.patterns['eldritch']
+        with self.assertRaisesRegex(RuntimeError, 'difficulty_unreadable:eldritch'):
+            strategy.difficulty_point(self.image)
+        self.image[300:324,60:84] = 245
+        self.assertEqual(strategy.difficulty_point(self.image), (100, 300))
 
     def test_rest_uses_formation_only_with_empty_slot_signal(self):
         policy = FastPolicy(strategy=Strategy(self.root))
@@ -69,13 +90,23 @@ class StrategyTests(unittest.TestCase):
                                   for rank,name in enumerate(('hard','normal','special'))}
         spec_path.write_text(json.dumps(spec))
         for x,name in ((208,'normal'),(508,'hard'),(808,'special')):
+            self.image[288:349,x+65:x+85] = (80, 45, 215)
             self.image[290:314,x+20:x+44] = self.patterns[name]
         strategy = Strategy(self.root)
         self.assertEqual(strategy.exceed_point(self.image),(640,380))
         self.image[290:314,828:852] = 0
         self.assertEqual(strategy.exceed_point(self.image),(640,380))
         # When all three Exceed cards are unreviewed, fall back to the center card.
-        self.assertEqual(strategy.exceed_point(np.zeros_like(self.image)),(640,380))
+        self.image[290:314, :]=0
+        self.image[284:290, 260:975] = (80, 45, 215)
+        self.assertEqual(strategy.exceed_point(self.image), (640, 380))
+        for x in (208, 508, 808):
+            broken = self.image.copy()
+            broken[280:365, x:x+265] = 0
+            with self.assertRaisesRegex(RuntimeError, 'exceed_cards_unreadable'):
+                strategy.exceed_point(broken)
+        with self.assertRaisesRegex(RuntimeError, 'exceed_cards_unreadable'):
+            strategy.exceed_point(np.zeros_like(self.image))
 
     def _make_theme_corners(self):
         left = np.full((26,24,3), 20, np.uint8)

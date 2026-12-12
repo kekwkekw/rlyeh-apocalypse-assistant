@@ -61,7 +61,11 @@ def main():
                     put(WORK/'deps',name,archive.extractfile(entry).read())
     subprocess.run(['git','apply','--ignore-space-change','--check',str(RECIPE/'force-prepare.patch')],cwd=WORK/'src',check=True)
     subprocess.run(['git','apply','--ignore-space-change',str(RECIPE/'force-prepare.patch')],cwd=WORK/'src',check=True)
-    shutil.copy2(RECIPE/'CMakeLists.txt',WORK/'CMakeLists.txt')
+    # A nested Git checkout can skip paths outside its working subtree.
+    source=(WORK/'src/source/MaaWin32ControlUnit/Input/AnchoredTouchInput.cpp').read_text(encoding='utf-8')
+    if 'RAA_TOUCH_FORCE_PREPARE' not in source or 'Idle shutdown uses the same lock.' not in source:
+        raise ValueError('input patch was not fully applied')
+    shutil.copy2(RECIPE/'CMakeLists.txt' ,WORK/'CMakeLists.txt')
     subprocess.run(['cmake','-S',str(WORK),'-B',str(WORK/'build'),'-G','Visual Studio 17 2022','-A','x64'],check=True)
     subprocess.run(['cmake','--build',str(WORK/'build'),'--config','Release','--target','MaaWin32ControlUnit','--parallel','4'],check=True)
     installed=ROOT/'.venv/Lib/site-packages/maa/bin'
@@ -69,7 +73,7 @@ def main():
         raise ValueError('installed Maa input DLL differs from the reviewed v5.16.0')
     shutil.copytree(installed,OUTPUT/'bin',dirs_exist_ok=True)
     shutil.copy2(WORK/'build/win32/Release/MaaWin32ControlUnit.dll',OUTPUT/'bin/MaaWin32ControlUnit.dll')
-    spec=dict(version='v5.16.0-raa-prepare1',upstream='MaaXYZ/MaaFramework@11ea6b57fdd50322a462a3d39d77f110a8326335',
+    spec=dict(version='v5.16.0-raa-prepare2',upstream='MaaXYZ/MaaFramework@11ea6b57fdd50322a462a3d39d77f110a8326335',
               source_archives=ARCHIVES,patch_sha256=sha(RECIPE/'force-prepare.patch'),
               cmake_sha256=sha(RECIPE/'CMakeLists.txt'),
               module_source_sha256={p.relative_to(WORK/'src/source/MaaWin32ControlUnit').as_posix():sha(p)

@@ -51,7 +51,7 @@ class FeatureTests(unittest.TestCase):
             checks.check('NormalBattleDetail',np.zeros((670,1281,3),np.uint8))
 
     def test_skip_off_profile_keeps_victory_rules_and_original_untouched(self):
-        original=json.loads((ROOT/'fixtures-private/profile.json').read_text())
+        original=json.loads((ROOT/'resources/profile.json').read_text())
         changed=runtime_profile(original,False)
         self.assertEqual(len(original['states']['NormalBattleDetail']['anchors']),4)
         self.assertEqual(len(changed['states']['NormalBattleDetail']['anchors']),2)
@@ -131,7 +131,8 @@ class FeatureTests(unittest.TestCase):
             runner=FastRunner(root,ctrl,recog,guard,{'reference_size':[1281,670]},log,
                               execute=True,allow_start=True,control=control)
             runner.policy.choose=lambda s,_:Action((10,10),('ThemeSelect',) if s=='RunResult' else ('RunResult',))
-            def click(*_):
+            def click(*_, before_contact):
+                before_contact()
                 state[0]='ThemeSelect' if state[0]=='RunResult' else 'RunResult'
                 return {}
             ctrl.click.side_effect=click

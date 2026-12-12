@@ -1,6 +1,58 @@
 --- a/source/MaaWin32ControlUnit/Input/AnchoredTouchInput.cpp
 +++ b/source/MaaWin32ControlUnit/Input/AnchoredTouchInput.cpp
-@@ -1048,7 +1048,13 @@
+@@ -322,8 +322,21 @@
+         return false;
+     }
+ 
+-    if (ready_) {
+-        return true;
++    {
++        // Claim the worker before preparing the window. Idle shutdown uses the same lock.
++        std::lock_guard lock(mutex_);
++        if (running_) {
++            if (!ready_ || setup_failed_) {
++                return false;
++            }
++            last_activity_ = std::chrono::steady_clock::now();
++            return true;
++        }
++    }
++
++    // The retiring worker still owns the window until teardown completes.
++    if (worker_.joinable()) {
++        worker_.join();
+     }
+ 
+     if (!hwnd_) {
+@@ -335,11 +348,6 @@
+         LogError << "synthetic pointer injection is unavailable, Windows 10 1809 or later is required";
+         setup_failed_ = true;
+         return false;
+-    }
+-
+-    // 上一轮线程已退出但尚未回收
+-    if (worker_.joinable()) {
+-        worker_.join();
+     }
+ 
+     std::unique_lock lock(mutex_);
+@@ -422,11 +430,14 @@
+             std::lock_guard lock(mutex_);
+             auto idle_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_activity_).count();
+             idle = contacts_.empty() && !anchor_down_ && idle_ms >= kIdleShutdownMs;
++            if (idle) {
++                running_ = false;
++                ready_ = false;
++            }
+         }
+ 
+         if (idle) {
+             LogInfo << "anchored touch is idle, stopping worker";
+-            running_ = false;
+         }
+ 
+         std::this_thread::sleep_for(std::chrono::milliseconds(1));
+@@ -1048,7 +1059,13 @@
          return false;
      }
  

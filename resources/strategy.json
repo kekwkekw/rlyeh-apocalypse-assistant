@@ -8,6 +8,7 @@
         25
       ],
       "template": "difficulty-eldritch.png",
+      "symbol_box": [205, 118, 117, 74],
       "point": [
         640,
         155
@@ -21,6 +22,7 @@
         25
       ],
       "template": "difficulty-hard.png",
+      "symbol_box": [205, 252, 117, 74],
       "point": [
         640,
         289
@@ -34,6 +36,7 @@
         25
       ],
       "template": "difficulty-normal.png",
+      "symbol_box": [205, 386, 117, 74],
       "point": [
         640,
         423

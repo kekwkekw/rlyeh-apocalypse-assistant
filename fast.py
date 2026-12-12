@@ -13,6 +13,7 @@ from rlyeh_assistant.fast_runtime import FastRunner, run_batch
 from rlyeh_assistant.recognizer import Recognizer
 from rlyeh_assistant.safety import StopGuard
 from rlyeh_assistant.window import find_game, cursor_position, fit_game_client, window_plan
+from rlyeh_assistant.vision import resource_file
 from rlyeh_assistant.preflight import startup_checks, ScreenChecks, runtime_profile
 from rlyeh_assistant.strategy import Strategy, DEFAULT_PRIORITY, DIFFICULTIES, DEFAULT_DIFFICULTY
 from rlyeh_assistant.session_control import SessionControl
@@ -23,9 +24,9 @@ from rlyeh_assistant.ipc import StopSignal
 def fingerprint():
     files = [Path(__file__),ROOT/'gui.py'] + sorted((ROOT / 'src/rlyeh_assistant').glob('*.py'))
     images = sorted((ROOT / 'fixtures-private/image').glob('*.png'))
-    return dict(profile_sha256=hashlib.sha256((ROOT / 'fixtures-private/profile.json').read_bytes()).hexdigest(),
-                preflight_sha256=hashlib.sha256((ROOT / 'fixtures-private/preflight.json').read_bytes()).hexdigest(),
-                strategy_sha256=hashlib.sha256((ROOT / 'fixtures-private/strategy.json').read_bytes()).hexdigest(),
+    return dict(profile_sha256=hashlib.sha256(resource_file(ROOT, 'profile.json').read_bytes()).hexdigest(),
+                preflight_sha256=hashlib.sha256(resource_file(ROOT, 'preflight.json').read_bytes()).hexdigest(),
+                strategy_sha256=hashlib.sha256(resource_file(ROOT, 'strategy.json').read_bytes()).hexdigest(),
                 code_sha256={str(f.relative_to(ROOT)): hashlib.sha256(f.read_bytes()).hexdigest() for f in files},
                 images_sha256=hashlib.sha256(b''.join(f.name.encode() + hashlib.sha256(f.read_bytes()).digest() for f in images)).hexdigest())
 
@@ -116,7 +117,7 @@ def main():
         if args.preflight:
             plan=window_plan(window)
             if plan['needed']:
-                log('PREFLIGHT',passed=True,preparation_required=True,planned_client=plan['client'],state='not_checked')
+                log('PREFLIGHT',passed=None,preparation_required=True,planned_client=plan['client'],state='not_checked')
                 status['status']='preparation_required';write_status();return
         if args.execute and not args.preflight:
             fitted, resized = fit_game_client(window,check=guard.check)
@@ -127,13 +128,16 @@ def main():
         report['touch_runtime'] = touch_runtime
         ctrl = Controller(window,guard,input_method=args.input_method)
         ctrl.diagnostics = args.debug
+        if args.parent_pid and args.input_method == 'AnchoredTouch':
+            log('TOUCH_TARGET',hwnd=window['hwnd'],pid=window['pid'])
         guard.cleanup=interrupted
-        profile = runtime_profile(json.loads((ROOT/'fixtures-private/profile.json').read_text()), not args.no_skip_tickets)
+        profile = runtime_profile(json.loads(resource_file(ROOT, 'profile.json').read_text()), not args.no_skip_tickets)
         if profile['reference_size'] != [1281,670]:
             raise RuntimeError('unreviewed_fast_reference_geometry')
         checks = ScreenChecks(ROOT, use_skip_tickets=not args.no_skip_tickets)
         recog = Recognizer(ROOT,ctrl,guard,profile)
-        hashes = {}
+        hashes = fingerprint()
+        log('RUNTIME_FILES', **hashes)
         runner = FastRunner(ROOT, ctrl, recog, guard, profile, log, execute=args.execute,
                             debug=args.debug, allow_start=True, screen_checks=checks,
                             strategy=Strategy(ROOT,args.difficulty,args.priority.split(','),args.blessing,args.event_position),
@@ -142,9 +146,17 @@ def main():
         log('PREPARING',stage='screen')
         state,image = runner.stable(time.monotonic()+15)
         report.update(state=state)
-        try:report['screen']=checks.check(state,image)
-        except RuntimeError as exc:report['warning']=str(exc)
-        log('PREFLIGHT',passed=True,**report)
+        try:
+            preview = runner.plan(state, image)
+            report.update(point=preview.point, difficulty=preview.difficulty,
+                          adjustment=preview.adjustment, drag_to=preview.drag_to)
+        except RuntimeError as exc:
+            if not args.execute or args.preflight:
+                raise
+            # Execution still supports bounded observation and recovery via GUI.
+            log('PREFLIGHT', passed=False, warning=str(exc), **report)
+        else:
+            log('PREFLIGHT', passed=True, **report)
         if args.preflight:
             status['status']='ready'
             write_status()
@@ -168,7 +180,7 @@ def main():
         guard.deadline = min(batch_deadline + guard.paused_seconds, time.monotonic() + args.max_seconds)
         log('RUN_START', requested=args.runs)
         complete = runner.run_once(f'{batch_id}-r{index}', max_actions=args.max_actions,
-                                   require_fresh=False)
+                                   initial=(state, image) if index == 1 else None, require_fresh=index > 1)
         guard.deadline = batch_deadline + guard.paused_seconds
         return complete
 
@@ -182,7 +194,7 @@ def main():
             input_method=args.input_method,
             difficulty=args.difficulty, priority=args.priority, blessing=args.blessing, event_position=args.event_position,
             skip_tickets=not args.no_skip_tickets, shop_wait=args.shop_wait, resume=args.resume,
-            per_run_actions=args.max_actions, **hashes)
+            per_run_actions=args.max_actions)
         completed = run_batch(args.runs, one, between, log)
         status['status'] = 'complete' if completed else 'dry_run'
     except Exception as exc:

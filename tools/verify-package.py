@@ -36,7 +36,7 @@ def main():
     import maa
     from rlyeh_assistant.touch_runtime import configure
     touch=configure(ROOT)
-    require('modified_touch_runtime',touch['version']=='v5.16.0-raa-prepare1' and touch['force_prepare'])
+    require('modified_touch_runtime',touch['version']=='v5.16.0-raa-prepare2' and touch['force_prepare'])
     require('touch_manifest_inside_package',Path(touch['directory'])==ROOT/'native/maa-touch')
     from maa.library import Library
     from maa.tasker import Tasker

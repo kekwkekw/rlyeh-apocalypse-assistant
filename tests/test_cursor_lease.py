@@ -4,6 +4,21 @@ from unittest.mock import Mock,patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from rlyeh_assistant.controller import Controller
 
+class TouchContentionTests(unittest.TestCase):
+    def test_mouse_release_and_continuous_drag_do_not_pause(self):
+        ctrl = object.__new__(Controller)
+        ctrl._touch_pause = Mock()
+        with patch('rlyeh_assistant.window.u') as user:
+            user.GetAsyncKeyState.side_effect = [0x8000,0,0,0]
+            ctrl._yield_to_mouse()
+            ctrl._touch_pause.assert_called_once_with(.012)
+            ctrl._touch_pause.reset_mock()
+            user.GetAsyncKeyState.side_effect = None
+            user.GetAsyncKeyState.return_value = 0x8000
+            ctrl._yield_to_mouse()
+            self.assertEqual(ctrl._touch_pause.call_count,25)
+
+
 class CursorLeaseTests(unittest.TestCase):
     def make_controller(self):
         c=object.__new__(Controller);c.window={'client':[1281,670]};c.guard=Mock();c.native=Mock()

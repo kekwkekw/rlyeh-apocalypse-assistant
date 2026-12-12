@@ -15,7 +15,7 @@ from rlyeh_assistant.policy import FastPolicy
 @unittest.skipUnless((ROOT/'local/captures/zeus-wager-FramePool-0.png').exists(), 'private captures required')
 class EventTests(unittest.TestCase):
     def setUp(self):
-        spec = json.loads((ROOT/'fixtures-private/profile.json').read_text())
+        spec = json.loads((ROOT/'resources/profile.json').read_text())
         self.layout = EventLayout(ROOT,spec['event_layout'])
 
     def image(self,name):
@@ -54,10 +54,30 @@ class EventTests(unittest.TestCase):
     def test_selected_row_reconstructed_from_current_screen(self):
         image = self.image('zeus-wager-FramePool-0.png')
         selected = self.image('zeus-wager-selected-FramePool-0.png')
-        p = self.policy('top');p.choose('EventChoices',image)
-        self.assertEqual(p.choose('EventChoiceSelected',selected).point,(1152,553))
-        p = self.policy('bottom');p.choose('EventChoices',image)
+        p = self.policy('top')
+        choice = p.choose('EventChoices', image)
+        self.assertIsNone(p.pending_choice)
+        p.delivered('EventChoices', choice)
+        with self.assertRaisesRegex(RuntimeError, 'event_selection_mismatch'):
+            p.choose('EventChoiceSelected', selected)
+        with self.assertRaisesRegex(RuntimeError, 'event_selection_mismatch'):
+            self.policy('top').choose('EventChoiceSelected', selected)
+        p = self.policy('bottom')
+        p.delivered('EventChoices', p.choose('EventChoices', image))
         self.assertEqual(p.choose('EventChoiceSelected',selected).point,(1152,553))
         p = self.policy('top')
-        p.choose('EventChoices',self.image('fast-1794515914447280100-STOP.png'))
-        self.assertEqual(p.choose('EventChoiceSelected',self.image('buy-repair-200-after.png')).point,(1152,553))
+        p.delivered('EventChoices', p.choose('EventChoices',self.image('fast-1794515914447280100-STOP.png')))
+        after = self.image('buy-repair-200-after.png')
+        self.assertEqual(p.choose('EventChoiceSelected', after).point, (1152,553))
+        # A resampled edge in another row must not invalidate the choice.
+        from rlyeh_assistant.vision import normalize
+        def reduced(frame):
+            return normalize(cv2.resize(frame, (1089, 570), interpolation=cv2.INTER_AREA))
+        q = self.policy('top')
+        q.delivered('EventChoices', q.choose('EventChoices', reduced(self.image('fast-1794515914447280100-STOP.png'))))
+        self.assertEqual(q.choose('EventChoiceSelected', reduced(after)).point, (1152, 553))
+        for x in (450, 907):
+            modified = after.copy()
+            modified[350:363,x:x+12] = 255
+            with self.assertRaisesRegex(RuntimeError, 'event_selection_mismatch'):
+                p.choose('EventChoiceSelected', modified)

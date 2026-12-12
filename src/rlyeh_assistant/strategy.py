@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 from .image_io import read_image
+from .vision import resource_file, label_matches, unhover
 
 DEFAULT_PRIORITY = ('special', 'normal', 'event', 'exceed')
 DIFFICULTIES = ('normal', 'hard', 'eldritch', 'highest')
@@ -23,7 +24,7 @@ class Strategy:
         self.priority = tuple(priority)
         self.blessing = blessing
         self.event_position = event_position
-        self.spec = json.loads((Path(root) / 'fixtures-private/strategy.json').read_text())
+        self.spec = json.loads(resource_file(root, 'strategy.json').read_text())
         self.images = Path(root) / 'fixtures-private/image'
         self.route_templates = {}
         for kind, filenames in self.spec['route_icons'].items():
@@ -101,18 +102,33 @@ class Strategy:
         click_y = min(620, max(460, (left[1] + right[1]) // 2 + 90))
         return (left[0]+right[0])//2, click_y
 
-    def difficulty_point(self, image):
+    def difficulty_choice(self, image):
         names = ('eldritch', 'hard', 'normal') if self.difficulty == 'highest' else (self.difficulty,)
+        locked = []
         for name in names:
             spec = self.spec['difficulty'][name]
             x, y, w, h = spec['box']
-            template = read_image(self.images / spec['template'])
             patch = image[y:y+h, x:x+w]
-            if template is not None and patch.shape == template.shape:
-                score = cv2.matchTemplate(patch, template, cv2.TM_CCOEFF_NORMED)[0, 0]
-                if score >= .94 and cv2.absdiff(patch, template).mean() <= 12:
-                    return tuple(spec['point'])
-        raise RuntimeError('difficulty_locked_or_unrecognized:' + self.difficulty)
+            template = read_image(self.images / spec['template'])
+            opened = (label_matches(patch, template) or
+                      label_matches(unhover(image, spec['box'], tuple(spec['point'])), template))
+            if opened and 'symbol_box' in spec:
+                sx, sy, sw, sh = spec['symbol_box']
+                symbol = image[sy:sy+sh, sx:sx+sw]
+                if np.count_nonzero(symbol.min(axis=2) > 150) < sw * sh * .06:
+                    raise RuntimeError('difficulty_unreadable:' + name)
+            # Only independently reviewed lock images may authorize a downgrade.
+            closed = ('locked_template' in spec and
+                      label_matches(patch, read_image(self.images / spec['locked_template'])))
+            if opened == closed:
+                raise RuntimeError('difficulty_unreadable:' + name)
+            if opened:
+                return tuple(spec['point']), name, tuple(locked)
+            locked.append(name)
+        raise RuntimeError('difficulty_locked:' + self.difficulty)
+
+    def difficulty_point(self, image):
+        return self.difficulty_choice(image)[0]
 
     def route_point(self, image, cells):
         ranked = []
@@ -141,6 +157,12 @@ class Strategy:
         """Prefer reviewed effects with no damage-output penalty; fall back to center card."""
         choices = []
         for x in (208, 508, 808):
+            # Missing card content must never trigger the unknown-effect fallback.
+            for block in (image[284:303, x:x+265], image[310:359, x:x+265]):
+                red, green = block[:, :, 2], block[:, :, 1]
+                ink = (red > 115) & (cv2.subtract(red, green) > 40)
+                if np.count_nonzero(ink) < 100 or (block.max(axis=2) < 100).mean() < .4:
+                    raise RuntimeError('exceed_cards_unreadable')
             crop = image[280:365, x:x+265]
             hits = []
             for name, spec in self.spec.get('exceed_effects', {}).items():

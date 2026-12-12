@@ -6,14 +6,14 @@
 |---|---|---|
 | 직접 작성 | `src/`, `tools/`, `tests/`, 문서 | 독립 프로그램 코드. 번역 패치나 참고 봇 코드 복사 없음 |
 | 런타임 의존 | [MaaFramework](https://github.com/MaaXYZ/MaaFramework) 5.16.0 | Win32Controller, Toolkit, Resource, Tasker, TemplateMatch |
-| 수정한 의존 코드·v0.1.0 포함 | `native/maa-touch/force-prepare.patch` | v5.16.0 AnchoredTouch의 노출 지점 창 준비 조건 보완. LGPL v3, 해당 폴더에 원본 라이선스·패치·빌드 방법 보존. 독립 프로그램의 AGPL 코드와 구분 |
+| 수정한 의존 코드·v0.1.0 포함 | `native/maa-touch/force-prepare.patch` | v5.16.0 AnchoredTouch의 창 준비 조건 보완 및 유휴 종료와 입력 시작의 동기화. LGPL v3, 해당 폴더에 원본 라이선스·패치·빌드 방법 보존. 독립 프로그램의 AGPL 코드와 구분 |
 | 런타임 의존 | OpenCV Python / NumPy / StrEnum / MaaAgentBinary | 로컬 이미지 I/O·배열·Maa 바인딩 의존. 버전은 requirements.lock.txt |
 | 설계 참고 | [MaaPracticeBoilerplate](https://github.com/MaaXYZ/MaaPracticeBoilerplate) | 자원/agent 분리 방향 검토. 템플릿 복제하지 않음 |
 | 설계 참고 | [Assist_MuvLuv](https://github.com/LaunchLee/Assist_MuvLuv) | 관측→입력→전이·watchdog 문제 형태. 코드/이미지 미복사 |
 | 설계 참고 | [MAA RoguelikeTask](https://github.com/MaaAssistantArknights/MaaAssistantArknights/blob/dev-v2/src/MaaCore/Task/Interface/RoguelikeTask.cpp) | 전투·쇼핑·경로·전략 플러그인 분리 구조 확인. 전체 포크/코드 복사 없음 |
 | 읽기 전용 기준 | [Rlyeh Korean](https://github.com/kekwkekw/rlyeh-ko) | 독립 한국어 패치 프로젝트. 한국어 UI를 기준으로 인식하며 코드 재사용 없음 |
 
-MaaFramework 고정 태그 `v5.16.0`의 커밋은 `11ea6b57fdd50322a462a3d39d77f110a8326335`이다. [LICENSE.md](https://github.com/MaaXYZ/MaaFramework/blob/v5.16.0/LICENSE.md)는 LGPL v3를 표시한다. rc4는 수정하지 않은 DLL을 사용했다. v0.1.0은 MaaWin32ControlUnit.dll만 v5.16.0-raa-prepare1로 교체하고 나머지 DLL과 Python binding을 유지한다. 수정 모듈 전체 소스·라이선스·빌드 자료는 native/maa-touch에, 실제 해시는 해당 manifest와 MAA_BINARY_PROVENANCE.json에 기록한다. 동적 라이브러리를 교체할 수 있으며 프로그램의 실행 코드는 함께 제공한다. 제삼자 소스 묶음은 MaaFramework와 MaaUtils 등 고정 하위 모듈, MaaDeps 및 고정 vcpkg 빌드 자료를 포함한다. 출처와 SHA-256은 DEPENDENCY_SOURCES.json에 기록한다.
+MaaFramework 고정 태그 `v5.16.0`의 커밋은 `11ea6b57fdd50322a462a3d39d77f110a8326335`이다. [LICENSE.md](https://github.com/MaaXYZ/MaaFramework/blob/v5.16.0/LICENSE.md)는 LGPL v3를 표시한다. rc4는 수정하지 않은 DLL을 사용했다. v0.2.0은 MaaWin32ControlUnit.dll만 v5.16.0-raa-prepare2로 교체하고 나머지 DLL과 Python binding을 유지한다. 수정 모듈 전체 소스·라이선스·빌드 자료는 native/maa-touch에, 실제 해시는 해당 manifest와 MAA_BINARY_PROVENANCE.json에 기록한다. 동적 라이브러리를 교체할 수 있으며 프로그램의 실행 코드는 함께 제공한다. 제삼자 소스 묶음은 MaaFramework와 MaaUtils 등 고정 하위 모듈, MaaDeps 및 고정 vcpkg 빌드 자료를 포함한다. 출처와 SHA-256은 DEPENDENCY_SOURCES.json에 기록한다.
 
 Assist_MuvLuv의 [licenses.txt](https://github.com/LaunchLee/Assist_MuvLuv/blob/main/licenses.txt)는 GPL v3 또는 이후 버전을 표시한다. MAA는 AGPL-3.0 표시, MaaPracticeBoilerplate는 MIT 표시를 확인했다. 한국어 패치 자체 코드는 사용자가 지정한 AGPL-3.0-only 기준선이다. RAA의 자체 코드도 사용자의 별도 결정에 따라 AGPL-3.0-only로 제공한다.
 

@@ -9,7 +9,7 @@ import json
 import os
 from pathlib import Path
 
-VERSION = 'v5.16.0-raa-prepare1'
+VERSION = 'v5.16.0-raa-prepare2'
 _loaded = None
 _dll = None
 

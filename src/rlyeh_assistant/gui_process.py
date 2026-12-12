@@ -83,11 +83,22 @@ class Worker:
         self.messages.put(row)
 
     def _read(self, process):
+        touch_target=None
         for line in process.stdout:
             try:row=json.loads(line)
             except ValueError:row={'event':'worker_message','message':line.strip()}
+            if row.get('event')=='TOUCH_TARGET':
+                touch_target=row
+                continue
             self._record(row)
         code=process.wait()
+        if touch_target and code:
+            try:
+                from .touch_region import restore_orphan
+                if restore_orphan(touch_target,process.pid):
+                    self._record({'event':'TOUCH_REGION_RESTORED'})
+            except Exception as exc:
+                self._record({'event':'worker_message','message':f'게임 창 영역 복원 확인 필요 · {exc}'})
         process.stdout.close()
         try:
             if process.stdin:process.stdin.close()
@@ -150,8 +161,18 @@ def reason_text(reason):
         'next_state_timeout':'화면을 확인할 수 없어 멈췄습니다. 추가 클릭은 하지 않습니다.',
         'pre_click_state_changed':'클릭 직전에 화면이 바뀌어 취소했습니다.',
         'tickets_exhausted':'스킵 티켓이 없습니다. 스킵 사용을 끄고 재개하면 일반 전투로 이어갑니다.',
+        'skip_button_unrecognized':'스킵 버튼이나 티켓 아이콘이 보이지 않습니다. 화면을 확인하거나 스킵을 꺼 주세요.',
         'ticket_count_unreadable':'티켓 수량을 읽지 못했습니다. 스킵을 끄거나 화면을 확인한 뒤 재개하세요.',
         'setup_not_reviewed':'출격 버튼 또는 자동 전투·배속을 확인한 뒤 재개하세요.',
+        'difficulty_locked':'선택한 난이도가 잠겨 있습니다. 난이도를 변경하고 재개하세요.',
+        'difficulty_unreadable':'해방 여부를 확인하지 못했습니다. 열려 있는 난이도를 직접 지정하고 재개하세요.',
+        'event_selection_mismatch':'선택한 항목이나 비용이 달라 확정하지 않았습니다. 게임에서 선택지를 확인하세요.',
+        'event_cost_currency_unrecognized':'비용의 종류를 확인할 수 없습니다. 게임에서 직접 확인하세요.',
+        'exceed_cards_unreadable':'익시드 카드 3장을 확인하지 못했습니다. 카드 표시 후 재개하세요.',
+        'pre_click_target_changed':'입력 직전에 대상이 바뀌어 취소했습니다. 화면을 확인한 뒤 재개하세요.',
+        'returned_without_result':'결과를 확인하지 못하고 테마로 돌아와 반복을 종료했습니다. 이번 판은 집계하지 않았습니다.',
+        'unexpected_after_result':'결과 이후 테마 복귀를 확인하지 못해 반복을 종료했습니다.',
+        'unexpected_transition':'예상 밖의 화면으로 이동해 반복을 종료했습니다. 현재 화면과 완료 횟수를 확인하세요.',
         'difficulty_locked_or_unrecognized':'선택한 난이도가 잠겨 있거나 읽히지 않습니다. 난이도를 변경하고 재개하세요.',
         'selected_theme_not_visible':'현재 선택된 테마 카드가 화면 안에 보이도록 옮겨 주세요.',
         'selected_theme_ambiguous':'현재 선택된 테마의 강조 테두리를 확인할 수 없습니다.',
@@ -202,8 +223,8 @@ def status_text(row):
     if event=='CONTROL_ERROR':return row['message']
     if event=='NAVIGATION_RETRY':return '화면 이동 재시도 · '+state_text(row['state'])
     if event=='BATTLE_SETTING':return '전투 설정 자동 조정 · '+{'auto':'AUTO','speed':'배속'}.get(row['setting'],row['setting'])
-    if event=='PREFLIGHT' and row.get('preparation_required'):return '시작 가능 · 시작할 때 창을 자동 복원/조정한 뒤 화면을 확인합니다.'
-    if event=='PREFLIGHT' and row.get('warning'):return '화면 인식 완료 · '+reason_text(row['warning'])
+    if event=='PREFLIGHT' and row.get('preparation_required'):return '화면 검사 보류 · 시작할 때 창을 조정한 뒤 화면과 선택 옵션을 확인합니다.'
+    if event=='PREFLIGHT' and row.get('warning'):return '선택 확인 보류 · '+reason_text(row['warning'])
     if event=='PREFLIGHT':
         return '사전 검사 통과' if row.get('passed') else '시작 불가: '+reason_text(row.get('reason',''))
     if event=='RUN_START':return f"{row['run_index']}번째 판 진행 중"

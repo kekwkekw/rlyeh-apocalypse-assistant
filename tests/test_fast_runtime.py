@@ -148,6 +148,31 @@ class PreClickTests(unittest.TestCase):
         self.assertEqual(self.runner.event_retries, 0)
         self.ctrl.click.assert_not_called()
 
+    def test_confirmation_rechecks_same_intent_without_repeating_input(self):
+        from rlyeh_assistant.fast_runtime import Reobserve
+        self.recog.recognize.return_value = Recognition('EventChoiceSelected', {})
+        intent = self.runner.policy.pending_choice = object()
+        self.runner.policy.choose = Mock(side_effect=RuntimeError('event_selection_mismatch'))
+        for _ in range(3):
+            with self.assertRaises(Reobserve):
+                self.runner.prepare_action('EventChoiceSelected')
+            self.assertIs(self.runner.policy.pending_choice, intent)
+        with self.assertRaisesRegex(RuntimeError, 'event_selection_mismatch'):
+            self.runner.prepare_action('EventChoiceSelected')
+        self.ctrl.click.assert_not_called()
+
+    def test_map_restarts_timer_after_transient_unknown_with_identical_cells(self):
+        self.runner.policy.strategy = Mock()
+        self.runner.policy.strategy.route_point.side_effect = [None, RuntimeError('unrecognized_route_node')] + [None]*30
+        self.recog.recognize.return_value = Recognition('RouteMap', {})
+        with patch('rlyeh_assistant.fast_runtime.available_cells', return_value=[(412,172),(369,335),(331,498)]), \
+             patch('rlyeh_assistant.fast_runtime.time.sleep'), \
+             patch('rlyeh_assistant.fast_runtime.time.monotonic', side_effect=iter(i*.2 for i in range(100))):
+            state, _ = self.runner.stable(10, ('RouteMap',), 'RelicReward')
+        self.assertEqual(state, 'RouteMap')
+        self.assertGreaterEqual(self.ctrl.screenshot.call_count, 5)
+        self.ctrl.click.assert_not_called()
+
     def test_map_hud_waits_for_node_positions_to_settle(self):
         import time
         self.runner.policy.strategy = Mock()
@@ -183,14 +208,15 @@ class PreClickTests(unittest.TestCase):
         self.runner.stable = Mock(return_value=('RunResult', self.image))
         self.recog.recognize.return_value = Recognition('RunResult', {})
         self.runner.execute = False
-        self.assertFalse(self.runner.run_once('test', require_fresh=True))
+        self.assertFalse(self.runner.run_once('test', require_fresh=False))
         self.assertFalse(self.runner.pending.exists())
 
     def test_two_runner_lifecycles_reset_result_and_stop_at_limit(self):
         # Condensed virtual policy tests completion boundaries, not game rules.
         current = ['ThemeTop']
         self.recog.recognize.side_effect = lambda *_: Recognition(current[0], {})
-        def click(*_):
+        def click(*_, before_contact):
+            before_contact()
             current[0] = 'ThemeSelect' if current[0] == 'RunResult' else 'RunResult'
             return {}
         self.ctrl.click.side_effect = click

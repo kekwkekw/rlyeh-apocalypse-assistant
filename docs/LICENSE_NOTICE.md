@@ -16,7 +16,7 @@ MaaFramework 등의 동적 라이브러리를 실행 파일에 봉인하지 않�
 
 ## 별도 라이선스
 
-- MaaFramework 5.16.0 및 수정 입력 모듈 v5.16.0-raa-prepare1: LGPL v3. native/maa-touch에 수정 모듈 전체 소스·패치·빌드 recipe·라이선스 원문을 동봉합니다. third-party-source ZIP에는 고정 upstream 전체 소스와 하위 모듈을 제공합니다.
+- MaaFramework 5.16.0 및 수정 입력 모듈 v5.16.0-raa-prepare2: LGPL v3. native/maa-touch에 수정 모듈 전체 소스·패치·빌드 recipe·라이선스 원문을 동봉합니다. third-party-source ZIP에는 고정 upstream 전체 소스와 하위 모듈을 제공합니다.
 - Python 3.14.2: PSF 라이선스 및 포함된 소프트웨어의 고지. Python 바이너리·표준 라이브러리는 수정하지 않았고 배포 폴더와 포함 파일 구성을 조정했습니다.
 - OpenCV Python, NumPy, StrEnum, MaaAgentBinary, Tcl/Tk 및 MaaFramework 내장 의존성: 각 원저작자의 라이선스를 유지합니다. `licenses/`, 각 패키지의 LICENSE·dist-info, `THIRD_PARTY.md`, `DEPENDENCY_SOURCES.json`을 확인하세요.
 - 게임 UI 이미지·폰트가 렌더링된 조각은 원저작자의 권리 대상이며 AGPL 허가 범위에 포함되지 않습니다. 자세한 범위는 `ASSET_NOTICE.md`에 있습니다.
